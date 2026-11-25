@@ -12,8 +12,8 @@ export const metadata: Metadata = { title: 'System — Cimmerian Crane Services'
 export const dynamic = 'force-dynamic'
 
 /**
- * What the office dashboard used to carry (UI-REVIEW §3.3): database status, timezone, the clock,
- * and every capability the signed-in role holds. Moved here because none of it is a dispatcher's
+ * The database status, timezone, clock, and every capability the signed-in role holds.
+ * Moved here because none of it is a dispatcher's
  * first question, and on the board it read as developer scaffolding.
  *
  * Still straight from the permission map rather than from a copy of it, so it is what the server will

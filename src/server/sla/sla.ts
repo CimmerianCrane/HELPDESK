@@ -17,7 +17,7 @@ import type { AuthContext } from '@/server/auth/types'
  * WHAT THE CLOCK MEASURES, AND WHAT IT DOES NOT:
  *   - Minutes are calendar minutes. There is no working-hours calendar and no public-holiday table.
  *     A P1 raised at 23:50 has thirty minutes, not "thirty minutes from 08:00 tomorrow". That is a
- *     deliberate Phase 1 simplification, recorded in docs/ASSUMPTIONS.md: it makes a target *harder*
+ *     deliberate simplification: it makes a target *harder*
  *     to meet, so it errs towards alerting too early rather than too late. Adding a working calendar
  *     later changes this module and nothing else.
  *   - A working timezone does not enter into it. The instant a clock starts and stops is absolute;
@@ -31,7 +31,7 @@ export interface SlaTargets {
 
 /**
  * Plausible Phase 1 defaults, seeded into `SlaPolicy`. Every one of them is a placeholder: the real
- * targets are per contract, and ASSUMPTIONS.md says so. They are ordered so that P1 is unambiguously
+ * targets are per contract, editable at `/admin/sla`. They are ordered so that P1 is unambiguously
  * tighter than P2 and so on, which is the one property the defaults must have.
  */
 export const DEFAULT_SLA_POLICIES: ReadonlyArray<{ priority: Priority } & SlaTargets> = [

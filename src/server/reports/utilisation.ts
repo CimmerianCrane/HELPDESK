@@ -37,7 +37,7 @@ import { getSettings } from '@/server/settings/settings'
  * *which rows* — the same two halves as every other service (CLAUDE.md rule 1).
  */
 
-/** 09:00–17:00 local, Monday to Friday. Documented above and in docs/ASSUMPTIONS.md. */
+/** 09:00–17:00 local, Monday to Friday. Documented above. */
 const WORKDAY_START_HOUR = 9
 const WORKING_HOURS_PER_DAY = 8
 

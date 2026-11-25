@@ -203,7 +203,7 @@ export function checkCompetency(
 
   // An expired competency blocks only when the office asked it to. A missing one blocks whenever the
   // job declares it — the point of requiring it is that work should not go ahead without it. Both
-  // are subordinate to the setting; see ASSUMPTIONS.md.
+  // are subordinate to the setting.
   const blocked = options.blockOnExpired ? missing.length + expired.length > 0 : false
 
   return { missing, expired, blocked }

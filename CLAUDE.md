@@ -3,9 +3,9 @@
 System of record for crane servicing, breakdown repairs, inspections, load testing, parts and compliance documents.
 Replaces spreadsheets, WhatsApp threads and paper forms.
 
-Full product spec: the brief the user supplied (this file summarises the parts that constrain *how* we build).
-Architecture, screens and phase plan: `docs/PLAN.md`. The full schema: `docs/DATA-MODEL.md`.
-Assumptions made where the brief was silent: `docs/ASSUMPTIONS.md`.
+Full product spec: [`docs/BRIEF.md`](docs/BRIEF.md) — the brief the user supplied, verbatim. This
+file summarises the parts that constrain *how* we build. The live schema is `prisma/schema.prisma`.
+Where the build stands: [`KICKOFF.md`](KICKOFF.md). The UI direction: [`docs/UI-REVIEW.md`](docs/UI-REVIEW.md).
 
 ---
 
@@ -73,17 +73,13 @@ and infrastructure choice only.
 TypeScript everywhere; Next.js App Router; PostgreSQL + Prisma; Auth.js; Tailwind + shadcn/ui;
 Dexie + Serwist PWA; Vitest + Playwright; Zod on every input.
 
-Deviations from the brief's defaults, all justified in `docs/PLAN.md` §2:
-
-1. **PDF: `@react-pdf/renderer`**, pure JavaScript. (Originally Playwright/Chromium; reversed because
-   Vercel cannot run Chromium reliably. A versioned render function per template keeps old reports
-   reproducible.)
-2. **Scheduled work: Vercel Cron + inline rendering**, not pg-boss. There is no worker process.
-3. **Auth.js: JWT sessions**, no `Account`/`Session` tables (credentials login only).
-4. **Money: `Decimal(12,2)`**, never `float`. Time: `DateTime` in UTC, never local.
-5. **Files: Supabase Storage** in production, direct upload with signed URLs. Local disk in development.
-6. **Login rate limiting: the `RateLimitBucket` table**, not process memory, because Vercel runs many
-   short-lived instances.
+Deviations from the brief's defaults, justified: PDF is `@react-pdf/renderer` (pure JavaScript —
+Vercel cannot run Chromium reliably, and a versioned render function per template keeps old reports
+reproducible); scheduled work is Vercel Cron with inline rendering, not pg-boss (there is no worker
+process); Auth.js uses JWT sessions with no `Account`/`Session` tables; money is `Decimal(12,2)`,
+never `float`; files go to Supabase Storage with direct signed uploads, local disk in development;
+login rate limiting is the `RateLimitBucket` table, not process memory, because Vercel runs many
+short-lived instances.
 
 Do not add a dependency for something the standard library or an existing dependency already does.
 Do not introduce a second way of doing something the codebase already does one way.
@@ -94,64 +90,17 @@ Do not introduce a second way of doing something the codebase already does one w
 
 ```
 cimmerian-crane/
-  prisma/
-    schema.prisma          # single source of truth for the data model
-    migrations/
-    seed.ts
-  src/
-    app/
-      (auth)/login/        # unauthenticated
-      (office)/            # desktop-first: dashboard, inbox, customers, cranes, tickets, jobs (+ /jobs/export),
-                           # schedule, schedules, certificates, reports, admin (users, compliance rules, audit log)
-      (tech)/m/            # mobile-first technician PWA: my jobs, job detail, report form (slice 8)
-      offline/             # the /offline fallback: renders the deep-linked job from the Dexie cache
-      sw.ts                # Serwist worker source (built to public/sw.js, which is gitignored)
-      api/                 # route handlers: tech/sync, file upload, health, PDF, webhooks
-    server/
-      auth/                # session, password hashing, permission map, row-level scope
-      users/               # user administration service
-      contracts/           # a customer's contracts, the SLA targets agreed on them, and the
-                           # renewal queue
-      notifications/       # the inbox (slice 38): the in-app rows notify.ts writes, read through the
-                           # caller's own userId, plus marking one read
-      audit/               # audit(context, ...) — the only way to write business data; the viewer's
-                           # cross-entity search and record labels
-      dashboard/           # the office board's morning counts, derived from jobSla
-      sla/                 # SLA computation, and the company-wide targets screen writes them
-      schedule/            # crane next-due recomputation
-      schedules/           # a crane's recurring obligations, and rolling them forward on completion
-      compliance/          # ComplianceRule — the rulebook, its adoption check and the admin screen
-      reminders/           # the daily scan: which schedule is due, who to tell, and the draft job
-      certificates/        # the certificate register and the expiring/overdue queue
-      calibrations/        # the equipment register (Resource) and its calibration due dates and scans
-      documents/           # numbering, PDF render
-      tech/                # the field phone's read layer and its one-call sync bundle
-      reports/             # report queue, approval/return/amendment, issued-PDF lookup;
-                           # profitability (invoices against parts cost) and utilisation (job status
-                           # history against working hours)
-      inventory/           # the parts book, locations, the supplier book, the stock ledger, reorder
-                           # groups and purchase orders, the back-orders on them, stock takes; postMovement is the only writer of
-                           # StockMovement and StockLevel, tracePartSerials derives a serial's
-                           # whereabouts from those same movements, and adjustToCounted is the one
-                           # place a count is reconciled to a shelf
-      storage/             # StorageAdapter: disk | supabase (signed upload/download URLs)
-      email/               # EmailAdapter: console | smtp
-      notify/              # notification fan-out to channel adapters
-    lib/
-      db.ts                # Prisma client singleton
-      templates/           # TemplateSchema — the declared shape Report.data must satisfy
-      validation/          # Zod schemas, shared by forms, actions and API
-      utils.ts
-    components/
-      ui/                  # shadcn/ui primitives
-      office/              # desktop components
-      tech/                # mobile components (large tap targets, high contrast)
-    offline/               # Dexie schema, sync queue, conflict log (client only)
-  tests/
-    unit/                  # Vitest
-    e2e/                   # Playwright
-  docs/
-    PLAN.md  DATA-MODEL.md  ASSUMPTIONS.md  README.md
+  prisma/       schema.prisma (the data model), migrations/, seed.ts
+  src/app/      (auth)/login, (office)/ desktop-first, (tech)/m/ the field PWA,
+                offline/ the /offline fallback, sw.ts, api/ route handlers
+  src/server/    one folder per domain — auth, users, jobs, schedule(s), reports, inventory,
+                compliance, certificates, calibrations, documents, contracts, notifications,
+                audit, dashboard, sla, reminders, tech, storage, email, notify
+  src/lib/       db.ts, templates/, validation/ (Zod, shared by forms/actions/API), utils.ts
+  src/components/ ui/ shadcn primitives, office/, tech/, shell/
+  src/offline/   Dexie schema, sync queue, conflict log (client only)
+  tests/         unit/ (Vitest), integration/, e2e/ (Playwright)
+  docs/          BRIEF.md, UI-REVIEW.md
 ```
 
 One domain = one folder under `src/server/`. Route handlers and server actions are thin: they validate with Zod,
@@ -161,28 +110,18 @@ check permission, call a service, return. Logic lives in the service, tests live
 
 ## Domain glossary
 
+The terms that change how code is written. The business vocabulary is in brief §1 and §5.
+
 | Term | Meaning |
 |---|---|
 | **AE** | Authorised Examiner — a MOM-approved Professional Engineer who issues statutory certificates of test and examination |
 | **Crane / asset** | The centre of the data model. Every job, report, certificate, part and reminder hangs off a crane. Each crane belongs to one site and one customer |
-| **SWL** | Safe Working Load (kg) |
-| **PM** | Preventive maintenance — scheduled servicing |
-| **Servicing checklist form** | The per-crane `Report` a technician submits after a PM visit (`JobType.isServiceReport` seeds this on PM). Every answered checklist line is graded 1–4 (Good / Monitor / Replacement / Unsafe) with a short comment; grades live in `Report.data.grades` keyed by `ChecklistItem.code`, with the line's wording snapshotted. The sheet is the job type's default, or a `ChecklistTemplate` naming the crane's type (`jobTypeId` + `craneTypes`). Keeps its `RPT-…` number |
-| **Service Report** | Its own row, one per job (`ServiceReport`, `@@unique([jobId])`) — it belongs to the visit, not the crane. Generated as prose from the job's graded checklist forms, rewordable by the office but not restructurable. Numbered `SR<yy><mm><nnn>` — `SR2606001` is the first of June 2026 — on approval |
 | **Statutory examination** | AE-led inspection producing a *certificate*. Not the same as our inspections |
 | **Company inspection** | Work our technicians do and report on. Never called a certificate, never implies statutory status |
-| **Finding** | A defect recorded on a report; can spawn a follow-up job |
-| **Restricted / Do Not Operate** | Crane flag with a reason; shown on the crane, its customer and every job at that site |
-| **Competency** | A technician qualification with an expiry date, checked when assigning |
-| **SLA** | Response and resolution targets, per priority, optionally overridden per contract |
-| **DO** | Delivery order, generated from parts issued on a job |
-| **On hold reason** | Mandatory enum whenever a job enters `On Hold` |
-| **CraneSchedule** | A recurring obligation for a crane (monthly service, annual exam, load test…) with `lastDoneDate`/`nextDueDate` |
+| **Servicing checklist form** | The per-crane `Report` a technician submits after a PM visit. Every answered line is graded 1–4 with a comment; grades live in `Report.data.grades` keyed by `ChecklistItem.code`. The sheet is the job type's default, or a `ChecklistTemplate` naming the crane's type. Keeps its `RPT-…` number |
+| **Service Report** | Its own row, one per job (`ServiceReport`, `@@unique([jobId])`) — it belongs to the visit, not the crane. Prose generated from the graded checklist forms, rewordable by the office. Numbered `SR<yy><mm><nnn>` on approval |
 | **ComplianceRule** | Editable configuration mapping crane type → interval + whether an AE is required. Never hard-coded |
-| **StockMovement** | One append-only row per change to stock. The only way a quantity changes, posted through `postMovement`, which moves the `StockLevel` in the same transaction |
-| **On hand** | A part's summed `StockLevel`, computed on read. May go negative when a part is issued that was never received — shown in red, corrected by a count |
-| **Preferred supplier** | The supplier a part names, which is the group the reorder list files it under. Retired suppliers are not offered; a supplier a part still prefers cannot be retired |
-| **Back-order** | What an open purchase order line still owes of a part (ordered less received). Never stored as a flag: it appears against the jobs on hold awaiting that part, with the line's `expectedAt` as "when it lands" |
+| **StockMovement** | One append-only row per change to stock, posted through `postMovement`, which moves the `StockLevel` in the same transaction |
 
 ---
 
@@ -250,7 +189,7 @@ await withAudit(context, async (tx, log) => { ... }, client)
 ## How the offline phone is wired
 
 The technician PWA is four pieces. New work extends these; it does not add a fifth way of doing the same
-thing (see `KICKOFF.md` "Where the build stands" and `docs/PLAN.md` §7 for what is being built next).
+thing (see `KICKOFF.md` "Where the build stands").
 
 1. **Read layer** — `src/server/tech/my-jobs.ts`. Every query spreads `jobReadWhere(context)` and every
    function calls `assertCan` first. A technician's own job list is the only list; another technician's
@@ -274,13 +213,13 @@ session ends, because site phones are shared.
 
 - **One vertical slice at a time**: database → service → API → UI → tests. After each slice: `npm run verify`,
   a commit with a clear message, and a 3–5 line summary of what works and how to try it.
-- The schema is designed up front for all phases (`docs/DATA-MODEL.md`) so we don't rewrite it; only the current phase's
+- The schema is designed up front for all phases (`prisma/schema.prisma`) so we don't rewrite it; only the current phase's
   UI and logic get implemented.
 - Migrations are reversible where possible. Never edit an applied migration — add a new one.
 - Seed data stays realistic and the seed stays runnable after every slice.
 - Empty, loading and error states are part of the work, not a follow-up. Forms show clear validation messages.
 - Technician screens are checked at ~390px width and in offline mode before a slice is called done.
-- Update this file and `docs/PLAN.md` in the same commit as any change that makes them wrong.
+- Update this file and `KICKOFF.md` in the same commit as any change that makes them wrong.
 
 ---
 

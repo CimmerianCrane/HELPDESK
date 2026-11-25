@@ -216,7 +216,7 @@ function toSummary(row: JobRow, now: Date): JobSummary {
  * The largest list any caller gets. Filters that the database can answer are applied there; the SLA
  * filter is not (its state depends on the snapshotted deadline *and* the clock), so it is applied
  * after the rows come back — which means the page is taken from a capped set rather than from SQL.
- * At the scale in ASSUMPTIONS 5 that cap is the whole book of work.
+ * At the assumed scale (~500 cranes) that cap is the whole book of work.
  */
 const MAX_JOB_ROWS = 2_000
 

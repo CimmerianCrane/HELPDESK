@@ -12,8 +12,7 @@ import type { AuthContext } from '@/server/auth/types'
  * Every alert this app has raised since Phase 1 has written an `IN_APP` row — a P1 to every dispatcher
  * (slice 5), a due-service reminder (slice 15), a dispatch pack to the technician on the job (slice 6)
  * — and until now nothing could read one back. Email was the only channel that reached anybody
- * (`ASSUMPTIONS.md` 96 and 100), and the SMS and WhatsApp rows slice 36 added sat beside rows nobody
- * could see either.
+ * before this screen, and the SMS and WhatsApp rows sat beside rows nobody could see either.
  *
  * This service is a read of rows that already exist plus the one write an inbox needs: marking one
  * read. It adds no table, no column and no new way of raising a notification — `notify.ts` remains the

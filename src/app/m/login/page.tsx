@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
  * The website's `/login` is outside the manifest's `/m/` scope, so a session that expires on a
  * tablet redirects there, which opens Chrome and leaves the app. This screen is the same form and
  * the same server action, scoped so it stays in the app window. The login always returns to
- * `/m/jobs` — the deep link is lost, which is the accepted trade (docs/PLAN-TABLET-APP.md).
+ * `/m/jobs` — the deep link is lost, which is the accepted trade.
  *
  * Deliberately outside the `(tech)` route group: its layout sends unauthenticated visitors here, and
  * a login page behind that gate would be a redirect loop.
@@ -24,7 +24,7 @@ export default async function TechLoginPage() {
   return (
     <main className="flex min-h-dvh flex-col bg-anchor">
       <div className="pt-[env(safe-area-inset-top)]">
-        <div className="hazard-band h-2 shrink-0" aria-hidden />
+        <div className="h-[3px] shrink-0 bg-signal" aria-hidden />
       </div>
 
       <div className="flex flex-1 items-center justify-center px-4 py-12">

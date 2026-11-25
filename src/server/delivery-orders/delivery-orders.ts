@@ -30,8 +30,7 @@ import { storage } from '@/server/storage/storage'
  *
  * **Receiving does not move stock.** The movement happened when the part was issued. The DO records
  * who took it, when, and for a loan, how much has come back. A second movement here would
- * double-count the issue because `MovementType` has no "delivered" value — recorded as a known limit
- * in `ASSUMPTIONS.md`.
+ * double-count the issue because `MovementType` has no "delivered" value — a known limit.
  *
  * Lines are snapshotted (description, quantity, serial) when the DO is raised, so a later part rename
  * cannot rewrite paperwork a customer has signed.

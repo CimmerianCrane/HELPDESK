@@ -21,7 +21,7 @@ import { accountingPushDriver, type AccountingPushDriver } from './push'
  * **Only billed money is exported.** A draft is still being edited and a void invoice is not a bill;
  * neither belongs in an accounting system. The screen says so above the link.
  *
- * Dates are `YYYY-MM-DD` (`ASSUMPTIONS.md` 130), not the app's `DD/MM/YYYY`: an importer reading
+ * Dates are `YYYY-MM-DD`, not the app's `DD/MM/YYYY`: an importer reading
  * `03/04` cannot tell March from April, and the screen's format is for people.
  *
  * The seam for Xero/QuickBooks is `AccountingExporter` — a second driver renders the same two row
