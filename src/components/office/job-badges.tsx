@@ -8,38 +8,70 @@ import { DUE_BUCKET_LABELS, type DueBucket } from '@/server/schedules/recurrence
  * Job state on screen. Server components, like the ticket badges: colour means one thing everywhere,
  * and an on-hold job always shows why.
  *
- * Hi-Vis Industrial: a lifecycle state is not news, so the ladder is neutral and finished work is
- * quiet — on a list where most rows are closed, thirty green chips teach the eye to ignore green.
- * Only the exceptions earn a tone (amber waiting, red late), so scanning a list is a hunt for the
- * coloured row rather than for a shade.
+ * Harbour Blue: a lifecycle state is not news, so the ladder is neutral and finished work is quiet —
+ * on a list where most rows are closed, thirty green chips teach the eye to ignore green. Only the
+ * exception earns a tone (neutral-strong for waiting, rust for late or stopped), so scanning a list
+ * is a hunt for the coloured row rather than for a shade.
  */
 
 const NEUTRAL = 'border-line bg-sheet text-muted'
 const NEUTRAL_STRONG = 'border-line bg-raised text-ink'
 const DONE = 'border-line bg-panel text-muted'
 const ACTIVE = 'border-info/40 bg-info/10 text-info'
-const WAITING = 'border-warn/40 bg-warn/10 text-warn'
+/** Not an exception, so it keeps the calm raised tone: the word says how soon. */
+const WAITING = NEUTRAL_STRONG
+const COMPLETE = 'border-pos/40 bg-pos/10 text-pos'
 const LATE = 'border-neg/40 bg-neg/10 font-medium text-neg'
 
 const JOB_STATUS_STYLES: Record<JobStatus, string> = {
   NEW: NEUTRAL,
   TRIAGED: NEUTRAL,
-  QUOTED: WAITING,
+  QUOTED: NEUTRAL,
   APPROVED: NEUTRAL_STRONG,
-  SCHEDULED: ACTIVE,
-  DISPATCHED: ACTIVE,
-  IN_PROGRESS: WAITING,
+  SCHEDULED: NEUTRAL,
+  DISPATCHED: NEUTRAL,
+  IN_PROGRESS: ACTIVE,
   ON_HOLD: LATE,
-  COMPLETED: DONE,
+  COMPLETED: COMPLETE,
   REVIEWED: DONE,
   INVOICED: NEUTRAL_STRONG,
   CLOSED: DONE,
   CANCELLED: 'border-line bg-sheet text-faint line-through',
 }
 
-export function JobStatusBadge({ status }: { status: JobStatus }) {
+/** The day board's chip: a tinted pill with no border, as the design brief draws it. */
+const PLAIN_STATUS_STYLES: Record<JobStatus, string> = {
+  NEW: 'bg-panel text-muted',
+  TRIAGED: 'bg-panel text-muted',
+  QUOTED: 'bg-panel text-muted',
+  APPROVED: 'bg-raised text-ink',
+  SCHEDULED: 'bg-panel text-muted',
+  DISPATCHED: 'bg-panel text-muted',
+  IN_PROGRESS: 'bg-info/10 text-info',
+  ON_HOLD: 'bg-neg/10 text-neg',
+  COMPLETED: 'bg-pos/10 text-pos',
+  REVIEWED: 'bg-panel text-muted',
+  INVOICED: 'bg-raised text-ink',
+  CLOSED: 'bg-panel text-muted',
+  CANCELLED: 'bg-sheet text-faint line-through',
+}
+
+export function JobStatusBadge({
+  status,
+  plain = false,
+}: {
+  status: JobStatus
+  /** The brief's borderless tinted chip, used on the day board. */
+  plain?: boolean
+}) {
   return (
-    <span className={`inline-block rounded border px-2 py-0.5 text-xs ${JOB_STATUS_STYLES[status]}`}>
+    <span
+      className={`inline-block py-0.5 text-xs font-medium ${
+        plain
+          ? `rounded-full px-2.5 ${PLAIN_STATUS_STYLES[status]}`
+          : `rounded border px-2 ${JOB_STATUS_STYLES[status]}`
+      }`}
+    >
       {JOB_STATUS_LABELS[status]}
     </span>
   )

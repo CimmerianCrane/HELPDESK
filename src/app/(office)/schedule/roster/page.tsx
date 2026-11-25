@@ -164,7 +164,7 @@ export default async function RosterPage({
                 <span
                   aria-hidden="true"
                   className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: technician.colour ?? '#94a3b8' }}
+                  style={{ backgroundColor: technician.colour ?? '#66788a' }}
                 />
                 <p className="text-sm font-medium text-ink">{technician.name}</p>
                 {technician.isActive ? null : (

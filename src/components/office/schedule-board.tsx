@@ -44,8 +44,8 @@ interface Props {
 }
 
 const PRIORITY_STYLES: Record<string, string> = {
-  P1: 'border-l-4 border-l-red-600',
-  P2: 'border-l-4 border-l-amber-500',
+  P1: 'border-l-4 border-l-neg',
+  P2: 'border-l-4 border-l-signal',
   P3: 'border-l-4 border-l-muted',
   P4: 'border-l-4 border-l-faint',
 }
@@ -92,7 +92,7 @@ function JobCard({
       className={[
         // A 44px-tall target at minimum: the board is used on a tablet in a workshop.
         'cursor-grab touch-none rounded-md border border-line bg-field p-2 text-left ',
-        'focus:ring-2 focus:ring-hivis/60 focus:outline-none',
+        'focus:ring-2 focus:ring-signal/60 focus:outline-none',
         isDragging ? 'opacity-50' : 'hover:border-line',
         leaves.length > 0 ? 'border-l-4 border-l-info' : (PRIORITY_STYLES[job.priority] ?? ''),
       ].join(' ')}
@@ -239,7 +239,7 @@ export function ScheduleBoardView({ board, reassign }: Props) {
                         <span
                           aria-hidden="true"
                           className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: technician.colour ?? '#94a3b8' }}
+                          style={{ backgroundColor: technician.colour ?? '#66788a' }}
                         />
                         <span className="text-sm font-medium text-ink">{technician.name}</span>
                       </div>

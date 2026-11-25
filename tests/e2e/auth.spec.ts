@@ -21,7 +21,7 @@ test('an administrator can sign in and reach the dashboard', async ({ page }) =>
   await signIn(page, ADMIN, PASSWORD)
 
   await expect(page).toHaveURL(/\/dashboard/)
-  // The board is titled with its finding, not a greeting (UI-REVIEW §5).
+  // The board is the day board, not a greeting (UI-REVIEW §5b).
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   // The nav shows the area you are in; Users lives inside Admin, so open that area first.
   await page.goto('/admin/users')

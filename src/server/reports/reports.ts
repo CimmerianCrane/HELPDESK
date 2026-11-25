@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client'
+import type { JobStatus, Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { db, type Tx } from '@/lib/db'
 import { templateSchema } from '@/lib/templates/schema'
@@ -10,6 +10,7 @@ import { assertCan, can } from '@/server/auth/permissions'
 import { jobReadWhere, reportReadWhere } from '@/server/auth/scope'
 import type { AuthContext } from '@/server/auth/types'
 import { issuePartForReport } from '@/server/inventory/parts'
+import { shouldCompleteOnReport } from '@/server/jobs/status'
 import { checklistForJob } from '@/server/templates/checklist'
 
 /**
@@ -57,11 +58,12 @@ function submittedAnswerCodes(raw: unknown): string[] {
 
 /** The job as the report needs it, already narrowed to the caller's scope. */
 async function reportJob(context: AuthContext, tx: Tx, jobId: string) {
-  const job = await tx.job.findFirst({
+  const reportJobRow = await tx.job.findFirst({
     where: { id: jobId, ...jobReadWhere(context) },
     select: {
       id: true,
       number: true,
+      status: true,
       jobType: {
         select: {
           id: true,
@@ -75,8 +77,77 @@ async function reportJob(context: AuthContext, tx: Tx, jobId: string) {
     },
   })
   // Not found and not yours are the same answer for a technician's phone.
-  if (!job) throw new NotFoundError('No such job.')
-  return job
+  if (!reportJobRow) throw new NotFoundError('No such job.')
+  return reportJobRow
+}
+
+/**
+ * Marks the job completed when the report being written is the last one outstanding.
+ *
+ * Written inline rather than through `transitionJob`: a technician holds `report.submit` but not
+ * `job.transition`, `job.read.all` or `schedule.manage`, all of which `transitionJob` asserts. This
+ * is the same shape `dispatchJob` and report approval use — a status write, a history row and an
+ * audit entry inside the caller's transaction.
+ *
+ * DISPATCHED is walked through IN_PROGRESS first: there is no DISPATCHED → COMPLETED move, and the
+ * pair is what a technician physically did. The decision itself is in `shouldCompleteOnReport`.
+ */
+async function completeJobIfLastReport(
+  context: AuthContext,
+  tx: Tx,
+  log: AuditLogger,
+  job: { id: string; number: string; status: string; cranes: Array<{ craneId: string }> },
+): Promise<void> {
+  const craneIds = job.cranes.map((entry) => entry.craneId).filter(Boolean)
+  // Nothing to count, or a job that is not at the field stage.
+  if (craneIds.length === 0) return
+  if (job.status !== 'DISPATCHED' && job.status !== 'IN_PROGRESS') return
+
+  // Read-your-writes: the report just created is in this transaction, so it counts.
+  const reports = await tx.report.findMany({
+    where: {
+      jobId: job.id,
+      craneId: { in: craneIds },
+      status: { in: ['SUBMITTED', 'APPROVED', 'AMENDED'] },
+    },
+    select: { craneId: true },
+  })
+  const reportedCraneIds = reports.map((row) => row.craneId)
+  if (!shouldCompleteOnReport(job.status as JobStatus, craneIds, reportedCraneIds)) return
+
+  const now = new Date()
+  let status = job.status as 'DISPATCHED' | 'IN_PROGRESS'
+  if (status === 'DISPATCHED') {
+    await tx.job.update({ where: { id: job.id }, data: { status: 'IN_PROGRESS', onSiteAt: now } })
+    await tx.jobStatusHistory.create({
+      data: {
+        jobId: job.id,
+        fromStatus: 'DISPATCHED',
+        toStatus: 'IN_PROGRESS',
+        reason: 'Report submitted from the field.',
+        changedById: context.userId,
+      },
+    })
+    status = 'IN_PROGRESS'
+  }
+
+  await tx.job.update({ where: { id: job.id }, data: { status: 'COMPLETED', completedAt: now } })
+  await tx.jobStatusHistory.create({
+    data: {
+      jobId: job.id,
+      fromStatus: status,
+      toStatus: 'COMPLETED',
+      reason: 'The last report on this visit was submitted.',
+      changedById: context.userId,
+    },
+  })
+  await log({
+    entity: 'Job',
+    entityId: job.id,
+    action: 'UPDATE',
+    before: { status: job.status },
+    after: { status: 'COMPLETED', via: 'report submission' },
+  })
 }
 
 /**
@@ -346,6 +417,11 @@ export async function applyReport(
       reportId: report.id,
     })
   }
+
+  // The technician's side of "the work is done": when this was the last crane's report, the job
+  // moves to Completed without waiting for the office to make two clicks. Guarded inside, and a
+  // no-op when a crane is still outstanding or the job is not dispatched/in progress.
+  await completeJobIfLastReport(context, tx, log, job)
 
   return { reportId: report.id, status: 'SUBMITTED', submittedAt: submittedAt.toISOString() }
 }

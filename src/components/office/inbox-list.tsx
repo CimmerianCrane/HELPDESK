@@ -42,7 +42,7 @@ export function InboxList({ items, timeZone }: { items: InboxItem[]; timeZone: s
         return (
           <li
             key={item.id}
-            className={`${cardClass} ${item.readAt ? '' : 'border-l-4 border-l-hivis'}`}
+            className={`${cardClass} ${item.readAt ? '' : 'border-l-4 border-l-signal'}`}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">

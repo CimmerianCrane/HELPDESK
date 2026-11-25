@@ -80,8 +80,17 @@ test.beforeAll(async () => {
   })
   const schema = template.schema as unknown as { sections: Fixture['sections'] }
 
+  // Read the checklist exactly as the phone resolves it: since slice 46 an active sheet naming this
+  // crane's type (OVERHEAD here) replaces the job type's own default, so querying only the default
+  // would make the loop look for labels the form never shows.
+  const craneSheet = await db.checklistTemplate.findFirst({
+    where: { isActive: true, jobTypeId: jobType.id, craneTypes: { has: 'OVERHEAD' } },
+    orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
+    select: { id: true },
+  })
+
   const checklist = await db.checklistItem.findMany({
-    where: { templateId: jobType.defaultChecklistTemplateId },
+    where: { templateId: craneSheet?.id ?? jobType.defaultChecklistTemplateId },
     orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
     select: { label: true, resultType: true },
   })
@@ -274,7 +283,9 @@ test('a P1 breakdown becomes an issued customer report', async ({ page, context 
   await signOut(page)
   await signIn(page, TECHNICIAN)
   await page.goto(`/m/jobs/${job.id}`)
-  await page.getByRole('link', { name: 'Fill report' }).first().click()
+  // By href, not by label: the sheet hoists a report button for the fight's only outstanding crane
+  // and keeps one per-crane link otherwise, so the label is not stable but the destination is.
+  await page.locator('a[href*="/report?crane="]').first().click()
 
   // The heaviest cold route in the suite: Next compiles it, then reads a job from another region.
   await expect(page.getByRole('heading', { name: tag })).toBeVisible({ timeout: 60_000 })
@@ -303,12 +314,18 @@ test('a P1 breakdown becomes an issued customer report', async ({ page, context 
     }
   }
 
-  // Every checklist item must be answered; the server refuses a partial checklist.
+  // Every checklist item must be answered; the server refuses a partial checklist. A crane sheet
+  // names the same line on more than one assembly ("Brake lining" appears under hoist, cross travel
+  // and long travel), so every group carrying that label is answered, not just the first.
   for (const item of checklist) {
-    await page
-      .getByRole('group', { name: item.label })
-      .getByRole('button', { name: item.resultType === 'YES_NO' ? 'No' : 'Pass' })
-      .click()
+    const groups = page.getByRole('group', { name: item.label, exact: true })
+    const count = await groups.count()
+    for (let index = 0; index < count; index += 1) {
+      await groups
+        .nth(index)
+        .getByRole('button', { name: item.resultType === 'YES_NO' ? 'No' : 'Pass', exact: true })
+        .click()
+    }
   }
 
   await page.locator('input[type="file"]').setInputFiles({
@@ -354,10 +371,8 @@ test('a P1 breakdown becomes an issued customer report', async ({ page, context 
   await signOut(page)
   await signIn(page, DISPATCHER)
   await page.goto(`/jobs/${job.id}`)
-  await page.locator('#transition-status').selectOption('IN_PROGRESS')
-  await page.getByRole('button', { name: 'Move to in progress' }).click()
-  await page.locator('#transition-status').selectOption('COMPLETED')
-  await page.getByRole('button', { name: 'Move to completed' }).click()
+  // The last report on the visit completed the job from the phone, so the office has no status
+  // clicks left to make here. It still opens the job to review it.
   await expect
     .poll(() => db.job.findUniqueOrThrow({ where: { id: job.id } }).then((row) => row.status))
     .toBe('COMPLETED')

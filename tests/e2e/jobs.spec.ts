@@ -96,7 +96,7 @@ async function signIn(page: Page, email: string): Promise<void> {
   await expect(page).toHaveURL(/\/dashboard/)
 }
 
-test('the job list filters, exports and draws a calendar', async ({ page }) => {
+test('the job list filters and exports', async ({ page }) => {
   test.setTimeout(180_000)
   await signIn(page, DISPATCHER)
 
@@ -114,14 +114,11 @@ test('the job list filters, exports and draws a calendar', async ({ page }) => {
   expect(csv).toContain('Job number,Status,Priority')
   expect(csv).toContain(`JOB-${tag}`)
 
-  // The calendar files the visit on its wall date, in the operating timezone. The square itself is
-  // located by the job's own link, so the test does not depend on how the grid is drawn.
-  await page.goto(`/jobs?q=${tag}&view=calendar&month=2027-03`)
-  const calendar = page.locator('section').filter({ hasText: 'March 2027' })
-  const visit = calendar.getByRole('link', { name: `JOB-${tag}` })
-  await expect(visit).toBeVisible()
-  // 10 March 2027 is a Wednesday; the square is the one holding the link.
-  await expect(visit.locator('xpath=ancestor::div[contains(@class,"min-h-24")]')).toContainText('10')
+  // The six quieter filters are one disclosure away: their summary is always visible, their fields
+  // are not until it is opened — and a URL that sets one opens it.
+  await expect(page.getByLabel('SLA state')).not.toBeVisible()
+  await page.goto(`/jobs?q=${tag}&sla=breached`)
+  await expect(page.getByLabel('SLA state')).toBeVisible()
 })
 
 test('a saved filter comes back as one click, and can be deleted', async ({ page }) => {
@@ -168,13 +165,4 @@ test('an administrator sees the audit trail of a record, and a dispatcher never 
   await expect(page.getByRole('link', { name: 'Audit' })).toHaveCount(0)
   await page.goto('/admin/audit')
   await expect(page.getByRole('heading', { name: 'Not available for your role' })).toBeVisible()
-})
-
-test('the dashboard tiles point at the list that answers them', async ({ page }) => {
-  test.setTimeout(180_000)
-  await signIn(page, DISPATCHER)
-
-  await page.getByRole('link', { name: 'SLA breaches' }).click()
-  await expect(page).toHaveURL(/\/jobs\?sla=breached/)
-  await expect(page.getByLabel('SLA state')).toHaveValue('breached')
 })

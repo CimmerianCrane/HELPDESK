@@ -7,7 +7,8 @@ import type { JobFormOptions } from '@/server/jobs/jobs'
 import { JOB_STATUS_DESCRIPTIONS, JOB_STATUS_LABELS, ON_HOLD_REASON_LABELS } from '@/server/jobs/labels'
 import { ON_HOLD_REASONS } from '@/server/jobs/status'
 import { PRIORITY_DESCRIPTIONS, PRIORITY_LABELS } from '@/server/tickets/labels'
-import { FieldError, FormMessage, buttonClass, inputClass, labelClass, secondaryButtonClass } from './ui'
+import { FormMessage, FieldError, buttonClass, inputClass, labelClass, secondaryButtonClass } from './ui'
+import { TechnicianSelect, type TechnicianOption } from './schedule-forms'
 
 /**
  * Job forms. The create form is the ticket intake cascade plus the three decisions that make
@@ -208,6 +209,138 @@ export function CreateJobForm({
 
       <button type="submit" disabled={pending} className={buttonClass}>
         {pending ? 'Creating…' : 'Create job'}
+      </button>
+    </form>
+  )
+}
+
+/**
+ * Planning a whole visit in one submit — dates and a technician — for a job that has neither yet.
+ *
+ * The two override boxes are the ones the separate assign and reschedule forms carry, kept here
+ * because a plan that hits "already booked that morning" must have a way forward; without them the
+ * one-step form would be stricter than the two-step path it replaces.
+ */
+export function PlanVisitForm({
+  action,
+  timezone,
+  technicians,
+  defaultStart,
+  defaultEnd,
+}: {
+  action: FormAction
+  timezone: string
+  technicians: TechnicianOption[]
+  defaultStart: string
+  defaultEnd: string
+}) {
+  const [state, formAction, pending] = useActionState(action, IDLE_FORM)
+  const [overriding, setOverriding] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+
+  return (
+    <form action={formAction} className="space-y-4">
+      <FormMessage state={state} />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="plan-start" className={labelClass}>
+            Visit starts
+          </label>
+          <input
+            id="plan-start"
+            name="scheduledStart"
+            type="datetime-local"
+            required
+            defaultValue={defaultStart}
+            className={inputClass}
+          />
+          <FieldError state={state} name="scheduledStart" />
+        </div>
+        <div>
+          <label htmlFor="plan-end" className={labelClass}>
+            Visit ends
+          </label>
+          <input
+            id="plan-end"
+            name="scheduledEnd"
+            type="datetime-local"
+            required
+            defaultValue={defaultEnd}
+            className={inputClass}
+          />
+          <FieldError state={state} name="scheduledEnd" />
+        </div>
+      </div>
+      <p className="text-xs text-muted">Times are in {timezone}.</p>
+
+      <div>
+        <TechnicianSelect
+          id="plan-technician"
+          name="technicianId"
+          technicians={technicians}
+          label="Who is going"
+        />
+        <FieldError state={state} name="technicianId" />
+      </div>
+
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <input type="checkbox" name="isLead" className="h-4 w-4 rounded border-line" />
+        <span>
+          Lead
+          <span className="block text-xs text-muted">
+            The first person on a job becomes lead automatically.
+          </span>
+        </span>
+      </label>
+
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <input
+          type="checkbox"
+          name="confirm"
+          checked={confirming}
+          onChange={(event) => setConfirming(event.target.checked)}
+          className="h-4 w-4 rounded border-line"
+        />
+        Move it even if somebody is already booked then
+      </label>
+
+      <label className="flex items-start gap-2 text-sm text-ink">
+        <input
+          type="checkbox"
+          name="override"
+          checked={overriding}
+          onChange={(event) => setOverriding(event.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-line"
+        />
+        <span>
+          Go ahead despite a clash
+          <span className="block text-xs text-muted">
+            Leave, or being on another job at the same time. A missing or expired competency is never
+            overridable here.
+          </span>
+        </span>
+      </label>
+
+      {overriding ? (
+        <div>
+          <label htmlFor="plan-reason" className={labelClass}>
+            Why
+          </label>
+          <input
+            id="plan-reason"
+            name="overrideReason"
+            required
+            maxLength={500}
+            className={inputClass}
+            placeholder="Kept on the audit trail with your name against it."
+          />
+          <FieldError state={state} name="overrideReason" />
+        </div>
+      ) : null}
+
+      <button type="submit" disabled={pending} className={buttonClass}>
+        {pending ? 'Planning…' : 'Plan the visit'}
       </button>
     </form>
   )

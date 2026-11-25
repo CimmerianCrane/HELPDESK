@@ -12,11 +12,11 @@ export default function GlobalError({
       <body>
         <main style={{ fontFamily: 'system-ui, sans-serif', padding: '4rem', textAlign: 'center' }}>
           <h1 style={{ fontSize: '1.25rem', fontWeight: 600 }}>The application failed to start</h1>
-          <p style={{ color: '#475569' }}>
+          <p style={{ color: '#4a5c6e' }}>
             This is usually a configuration problem — check the server logs and your .env file.
           </p>
           {error.digest ? (
-            <p style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: '#94a3b8' }}>
+            <p style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: '#66788a' }}>
               reference: {error.digest}
             </p>
           ) : null}
@@ -28,7 +28,7 @@ export default function GlobalError({
               padding: '0.5rem 1rem',
               borderRadius: '0.375rem',
               border: 'none',
-              background: '#0f172a',
+              background: '#0b5cad',
               color: 'white',
             }}
           >

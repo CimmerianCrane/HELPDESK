@@ -1,278 +1,287 @@
-import type { JobStatus, OnHoldReason } from '@prisma/client'
+import type { JobStatus } from '@prisma/client'
 import { db, type Tx } from '@/lib/db'
-import { addDays, dayKey, wallTimeToUtc } from '@/lib/time'
+import { dayKey, wallTimeToUtc, zonedParts } from '@/lib/time'
 import { assertCan } from '@/server/auth/permissions'
 import { jobReadWhere } from '@/server/auth/scope'
 import type { AuthContext } from '@/server/auth/types'
-import { certificateCounts } from '@/server/certificates/certificates'
-import { jobSla } from '@/server/jobs/jobs'
-import { scheduleCounts } from '@/server/schedules/schedules'
 import { getSettings } from '@/server/settings/settings'
+import { initials, siteTravel, type TodayTravel, type TravelInput } from './travel'
 
 /**
- * The office dashboard (brief §8).
+ * The office day board (brief §8; UI-REVIEW §5b).
  *
- * Every tile is a question asked on a Monday morning, and every count is built from the same rows the
- * list screens read — `jobReadWhere` and the shared `jobSla` — so a tile cannot disagree with the list
- * it links to. That is the whole reason this is a service rather than eight queries in a page.
- *
- * Counts are numbers, not lists: the tile's job is to say "eleven are late"; finding out which eleven
- * is what the link is for.
+ * One question: who is where today. It reads today's open jobs in one query, groups them by site,
+ * and derives each site's travel state from job state. Counts about P1s, SLAs, invoicing and the
+ * next 30 days live on the screens that own them (`/jobs`, `/schedules`, `/certificates`); this page
+ * does not repeat them.
  */
 
-export interface DashboardCounts {
-  p1Open: number
-  slaBreached: number
-  overdue: number
-  awaitingInvoicing: number
-  visitsBooked: number
-  /** Recurring obligations due in the next 30 days, excluding any already overdue. */
-  dueWithin30Days: number
-  /** Recurring obligations already past their due date (slice 12). */
-  schedulesOverdue: number
-  /** Certificates expiring in the next 30 days, excluding any already lapsed (slice 13). */
-  certificatesExpiring: number
+export interface TodayCrewMember {
+  technicianId: string
+  name: string
+  initials: string
+  isLead: boolean
 }
 
-export interface OnHoldBreakdown {
-  reason: OnHoldReason
-  count: number
+/** One of today's jobs, as a row on the day board. */
+export interface TodayBoardJob {
+  jobId: string
+  number: string
+  priority: string
+  status: JobStatus
+  jobTypeName: string
+  description: string | null
+  assetTags: string[]
+  scheduledStart: Date
+  scheduledEnd: Date | null
+  onSiteAt: Date | null
+  completedAt: Date | null
+  /** The earliest dispatch recorded for the job, if it has been sent. */
+  dispatchedAt: Date | null
+  crew: TodayCrewMember[]
+  siteId: string
+  siteName: string
+  customerName: string
 }
 
-export interface DashboardSummary extends DashboardCounts {
-  onHoldByReason: OnHoldBreakdown[]
-  onHoldTotal: number
-  /** The next visits by date, for the "what is coming" list. */
-  upcoming: Array<{
-    jobId: string
-    number: string
-    priority: string
-    scheduledStart: Date
-    customerName: string
-    siteName: string
-    assetTags: string[]
-  }>
-  /** Today's visits and who is on call now (UI-REVIEW §5: the board leads with today). */
-  today: {
-    visits: Array<{
-      jobId: string
-      number: string
-      priority: string
-      status: JobStatus
-      scheduledStart: Date
-      customerName: string
-      siteName: string
-      assetTags: string[]
-    }>
-    onCall: Array<{ technicianId: string; technicianName: string; until: Date }>
-  }
-  /**
-   * Each figure against where it stood at the same time yesterday, so a dispatcher can read the
-   * number as a direction rather than a fact: positive means more of it than yesterday.
-   */
-  sinceYesterday: {
-    p1Open: number
-    slaBreached: number
-    lateVisits: number
-    awaitingInvoicing: number
-  }
+/** A site's work today: the crew that is out and the jobs they are on. */
+export interface TodayBoardSite {
+  siteId: string
+  siteName: string
+  customerName: string
+  travel: TodayTravel
+  crew: TodayCrewMember[]
+  jobs: TodayBoardJob[]
+}
+
+export interface TodayBoard {
+  summary: { jobs: number; sites: number; techniciansOut: number; unassigned: number }
+  board: TodayBoardSite[]
+  unassigned: TodayBoardJob[]
+  /** Shifts covering tonight, 18:00–08:00 in the operating timezone. */
+  onCall: Array<{ technicianId: string; technicianName: string; from: Date; until: Date }>
 }
 
 const CLOSED: JobStatus[] = ['CLOSED', 'CANCELLED']
 
-/**
- * "Overdue" means the visit was due and nobody has been: a dated job still waiting to be dispatched
- * after its start time. It is deliberately not the same as an SLA breach — a job can be late for its
- * appointment while still inside its contractual window, and a dispatcher needs to see both.
- */
 export async function dashboardSummary(
   context: AuthContext,
   client: Tx = db,
   now: Date = new Date(),
-): Promise<DashboardSummary> {
+): Promise<TodayBoard> {
   assertCan(context, 'dashboard.office')
-
-  const horizon = addDays(now, 30)
-  const yesterday = addDays(now, -1)
 
   // Today's window needs the timezone, so the settings read is its own hop before the rest.
   const settings = await getSettings(client)
-  const [jobs, certificates, upcoming, visitsBooked, dueSchedules, todayVisits, onCall] =
-    await Promise.all([
+  const night = tonightWindow(now, settings.timezone)
+
+  const [todayVisits, onCall] = await Promise.all([
     client.job.findMany({
-      where: { ...jobReadWhere(context), status: { notIn: CLOSED } },
+      where: {
+        ...jobReadWhere(context),
+        status: { notIn: CLOSED },
+        scheduledStart: {
+          gte: startOfDay(now, settings.timezone),
+          lt: endOfDay(now, settings.timezone),
+        },
+      },
+      orderBy: [{ scheduledStart: 'asc' }, { number: 'asc' }],
       select: {
         id: true,
-        status: true,
+        number: true,
         priority: true,
+        status: true,
+        description: true,
         scheduledStart: true,
-        reportedAt: true,
-        respondedAt: true,
+        scheduledEnd: true,
+        onSiteAt: true,
         completedAt: true,
-        closedAt: true,
-        slaResponseDue: true,
-        slaResolveDue: true,
-        onHoldReason: true,
-      },
-    }),
-    // Through the certificate service, not a count of its own, so this tile and the `/certificates`
-    // list it links to bucket the same dates the same way (slice 13; the slice-10 lesson).
-    certificateCounts(context, client, now),
-    client.job.findMany({
-      where: {
-        ...jobReadWhere(context),
-        status: { notIn: CLOSED },
-        scheduledStart: { gte: now, lte: horizon },
-      },
-      orderBy: { scheduledStart: 'asc' },
-      take: 10,
-      select: {
-        id: true,
-        number: true,
-        priority: true,
-        scheduledStart: true,
+        jobType: { select: { name: true } },
         customer: { select: { legalName: true, tradingName: true } },
-        site: { select: { name: true } },
+        site: { select: { id: true, name: true } },
         cranes: { select: { crane: { select: { assetTag: true } } } },
+        technicians: {
+          select: {
+            isLead: true,
+            technician: { select: { id: true, user: { select: { name: true } } } },
+          },
+        },
+        // The earliest dispatch, if any. One nested read keeps the whole board in a single query.
+        statusHistory: {
+          where: { toStatus: 'DISPATCHED' },
+          orderBy: { changedAt: 'asc' },
+          take: 1,
+          select: { changedAt: true },
+        },
       },
     }),
-    // A count of its own: the list above is capped at ten, and the tile says how many there are.
-    client.job.count({
-      where: {
-        ...jobReadWhere(context),
-        status: { notIn: CLOSED },
-        scheduledStart: { gte: now, lte: horizon },
-      },
-    }),
-    // Recurring obligations, counted through the schedule service rather than by a query of its own
-    // so this tile and the `/schedules` list it links to cannot disagree (slice 12; the slice-10
-    // lesson). The service buckets against the clock itself, which is why it needs no horizon here.
-    scheduleCounts(context, client, now),
-    client.job.findMany({
-      where: {
-        ...jobReadWhere(context),
-        status: { notIn: CLOSED },
-        scheduledStart: { gte: startOfDay(now, settings.timezone), lt: endOfDay(now, settings.timezone) },
-      },
-      orderBy: { scheduledStart: 'asc' },
-      select: {
-        id: true,
-        number: true,
-        priority: true,
-        status: true,
-        scheduledStart: true,
-        customer: { select: { legalName: true, tradingName: true } },
-        site: { select: { name: true } },
-        cranes: { select: { crane: { select: { assetTag: true } } } },
-      },
-    }),
-    // Who is reachable right now, and until when — the roster answer to "who takes the 2am call".
+    // Who holds the phone tonight, not who happens to be on call this minute. A handover can put
+    // two people on at once; both are shown, because either can take the call.
     client.onCallShift.findMany({
-      where: { startAt: { lte: now }, endAt: { gt: now } },
-      orderBy: { endAt: 'asc' },
+      where: { startAt: { lt: night.end }, endAt: { gt: night.start } },
+      orderBy: { startAt: 'asc' },
       select: {
         technicianId: true,
+        startAt: true,
         endAt: true,
         technician: { select: { user: { select: { name: true } } } },
       },
     }),
   ])
 
-  const holdCounts = new Map<OnHoldReason, number>()
-  for (const row of jobs) {
-    if (row.status === 'ON_HOLD' && row.onHoldReason) {
-      holdCounts.set(row.onHoldReason, (holdCounts.get(row.onHoldReason) ?? 0) + 1)
-    }
-  }
-
-  const counts = countJobs(jobs, now)
-  // The comparison is the same rows read against yesterday's clock, not a second query: an SLA that
-  // was reached at 09:00 today was still running at 09:00 yesterday, and only the deadlines decide
-  // which. A job created since yesterday is counted, which is the honest answer — it was not late then.
-  const before = countJobs(jobs, yesterday)
-  const trend = (today: number, then: number): number => today - then
-
   return {
-    ...counts,
-    visitsBooked,
-    dueWithin30Days: dueSchedules.dueWithin30Days,
-    schedulesOverdue: dueSchedules.overdue,
-    certificatesExpiring: certificates.dueWithin30Days,
-    onHoldByReason: [...holdCounts.entries()]
-      .map(([reason, count]) => ({ reason, count }))
-      .sort((a, b) => b.count - a.count),
-    onHoldTotal: [...holdCounts.values()].reduce((sum, count) => sum + count, 0),
-    upcoming: upcoming.map((row) => ({
-      jobId: row.id,
-      number: row.number,
-      priority: row.priority,
-      scheduledStart: row.scheduledStart!,
-      customerName: row.customer.tradingName ?? row.customer.legalName,
-      siteName: row.site.name,
-      assetTags: row.cranes.map(({ crane }) => crane.assetTag),
+    ...buildTodayBoard(todayVisits),
+    onCall: onCall.map((row) => ({
+      technicianId: row.technicianId,
+      technicianName: row.technician.user.name,
+      from: row.startAt,
+      until: row.endAt,
     })),
-    today: {
-      visits: todayVisits.map((row) => ({
-        jobId: row.id,
-        number: row.number,
-        priority: row.priority,
-        status: row.status,
-        scheduledStart: row.scheduledStart!,
-        customerName: row.customer.tradingName ?? row.customer.legalName,
-        siteName: row.site.name,
-        assetTags: row.cranes.map(({ crane }) => crane.assetTag),
-      })),
-      // A handover can put two people on call at once. Both are shown: either can take the call.
-      onCall: onCall.map((row) => ({
-        technicianId: row.technicianId,
-        technicianName: row.technician.user.name,
-        until: row.endAt,
-      })),
-    },
-    sinceYesterday: {
-      p1Open: trend(counts.p1Open, before.p1Open),
-      slaBreached: trend(counts.slaBreached, before.slaBreached),
-      lateVisits: trend(counts.overdue, before.overdue),
-      awaitingInvoicing: trend(counts.awaitingInvoicing, before.awaitingInvoicing),
-    },
   }
 }
 
-/** The four attention counts, read at one instant. Pulled out so "now" and "yesterday" share a rule. */
-function countJobs(
+/**
+ * Today's rows, grouped the way a dispatcher reads a day: by site, with the crew and the jobs they
+ * are on. A job nobody is assigned to has no crew and goes to the rail instead of a site card.
+ *
+ * The query's date window guarantees `scheduledStart`; the non-null assertion records that.
+ */
+function buildTodayBoard(
   rows: Array<{
-    status: JobStatus
+    id: string
+    number: string
     priority: string
+    status: JobStatus
+    description: string | null
     scheduledStart: Date | null
-    reportedAt: Date | null
-    respondedAt: Date | null
+    scheduledEnd: Date | null
+    onSiteAt: Date | null
     completedAt: Date | null
-    closedAt: Date | null
-    slaResponseDue: Date | null
-    slaResolveDue: Date | null
+    jobType: { name: string }
+    customer: { legalName: string; tradingName: string | null }
+    site: { id: string; name: string }
+    cranes: Array<{ crane: { assetTag: string } }>
+    technicians: Array<{ isLead: boolean; technician: { id: string; user: { name: string } } }>
+    statusHistory: Array<{ changedAt: Date }>
   }>,
-  at: Date,
-): Pick<DashboardCounts, 'p1Open' | 'slaBreached' | 'overdue' | 'awaitingInvoicing'> {
-  let p1Open = 0
-  let slaBreached = 0
-  let overdue = 0
-  let awaitingInvoicing = 0
+): Omit<TodayBoard, 'onCall'> {
+  const jobs = rows.map((row) => {
+    const crew: TodayCrewMember[] = row.technicians
+      .map(({ isLead, technician }) => ({
+        technicianId: technician.id,
+        name: technician.user.name,
+        initials: initials(technician.user.name),
+        isLead,
+      }))
+      .sort(byLeadThenName)
 
-  for (const row of rows) {
-    if (row.priority === 'P1') p1Open += 1
+    return {
+      siteId: row.site.id,
+      jobId: row.id,
+      number: row.number,
+      priority: row.priority,
+      status: row.status,
+      jobTypeName: row.jobType.name,
+      description: row.description,
+      assetTags: row.cranes.map(({ crane }) => crane.assetTag),
+      scheduledStart: row.scheduledStart!,
+      scheduledEnd: row.scheduledEnd,
+      onSiteAt: row.onSiteAt,
+      completedAt: row.completedAt,
+      crew,
+      siteName: row.site.name,
+      customerName: row.customer.tradingName ?? row.customer.legalName,
+      dispatchedAt: row.statusHistory[0]?.changedAt ?? null,
+    }
+  })
 
-    const sla = jobSla(row, at)
-    if (sla.response.state === 'breached' || sla.resolution.state === 'breached') slaBreached += 1
+  const bySite = new Map<
+    string,
+    { siteName: string; customerName: string; jobs: TodayBoardJob[]; inputs: TravelInput[] }
+  >()
 
-    // The visit was due, the technician has not started it, and the job has not been finished.
-    const started = row.status === 'IN_PROGRESS' || row.status === 'COMPLETED'
-    if (row.scheduledStart && row.scheduledStart.getTime() < at.getTime() && !started) overdue += 1
+  for (const job of jobs) {
+    // A job with nobody on it is the rail's problem, not a site card's.
+    if (job.crew.length === 0) continue
 
-    // Reviewed means the work is signed off and the paperwork is waiting for an invoice.
-    if (row.status === 'REVIEWED') awaitingInvoicing += 1
+    const group = bySite.get(job.siteId) ?? {
+      siteName: job.siteName,
+      customerName: job.customerName,
+      jobs: [],
+      inputs: [],
+    }
+    group.jobs.push(job)
+    group.inputs.push({
+      status: job.status,
+      scheduledStart: job.scheduledStart,
+      onSiteAt: job.onSiteAt,
+      completedAt: job.completedAt,
+      dispatchedAt: job.dispatchedAt,
+    })
+    bySite.set(job.siteId, group)
   }
 
-  return { p1Open, slaBreached, overdue, awaitingInvoicing }
+  const board = [...bySite.entries()]
+    .map(([siteId, group]) => {
+      group.jobs.sort((a, b) => a.scheduledStart.getTime() - b.scheduledStart.getTime())
+      return {
+        siteId,
+        siteName: group.siteName,
+        customerName: group.customerName,
+        travel: siteTravel(group.inputs),
+        crew: siteCrew(group.jobs),
+        jobs: group.jobs,
+      }
+    })
+    .sort((a, b) => a.jobs[0]!.scheduledStart.getTime() - b.jobs[0]!.scheduledStart.getTime())
+
+  const unassigned = jobs
+    .filter((job) => job.crew.length === 0)
+    .sort((a, b) => a.scheduledStart.getTime() - b.scheduledStart.getTime())
+
+  const techniciansOut = new Set(
+    jobs.flatMap((job) => job.crew.map((member) => member.technicianId)),
+  )
+
+  return {
+    summary: {
+      jobs: jobs.length,
+      sites: new Set(jobs.map((job) => job.siteId)).size,
+      techniciansOut: techniciansOut.size,
+      unassigned: unassigned.length,
+    },
+    board,
+    unassigned,
+  }
+}
+
+/** The crew at a site is the union across its jobs; a lead on any job stays lead. */
+function siteCrew(jobs: TodayBoardJob[]): TodayCrewMember[] {
+  const byId = new Map<string, TodayCrewMember>()
+  for (const job of jobs) {
+    for (const member of job.crew) {
+      const seen = byId.get(member.technicianId)
+      if (!seen || (!seen.isLead && member.isLead)) byId.set(member.technicianId, member)
+    }
+  }
+  return [...byId.values()].sort(byLeadThenName)
+}
+
+function byLeadThenName(a: TodayCrewMember, b: TodayCrewMember): number {
+  return Number(b.isLead) - Number(a.isLead) || a.name.localeCompare(b.name)
+}
+
+/**
+ * The night the roster cares about: 18:00 to 08:00 in the operating timezone. Before 08:00 that is
+ * the night that started yesterday; from 08:00 it is the one starting this evening.
+ */
+function tonightWindow(at: Date, timeZone: string): { start: Date; end: Date } {
+  const p = zonedParts(at, timeZone)
+  const startDay = p.hour < 8 ? p.day - 1 : p.day
+  return {
+    start: wallTimeToUtc(p.year, p.month, startDay, 18, 0, timeZone),
+    end: wallTimeToUtc(p.year, p.month, startDay + 1, 8, 0, timeZone),
+  }
 }
 
 /** Midnight today in the operating timezone, as an instant. */

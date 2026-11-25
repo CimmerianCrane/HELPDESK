@@ -16,10 +16,9 @@ import { ShellNav, ShellNavTrigger, type NavLink } from '@/components/shell/shel
  * A layout is the gate for pages. Server actions re-check independently — a layout never runs for a
  * background call.
  *
- * Hi-Vis Industrial: the charcoal chrome is the L-frame (sidebar plus top band), and the work sits on
- * an off-white sheet inset from the frame's right and bottom edges, with no elevation. The hazard
- * band across the very top is the product's own device — a barrier edge, not decoration — and it is
- * the only place besides the primary action bar where yellow appears outside the navigation.
+ * Harbour Blue: the ink chrome is the L-frame (sidebar plus top band), and the work sits on a steel
+ * sheet inset from the frame's right and bottom edges, with no elevation. A 3px signal-blue rule
+ * across the top takes the place of the old hazard band: one calm mark, no stripes.
  *
  * shortcut: a layout cannot see the pathname, so a signed-out visitor asking for a deep link is sent
  * to /login and lands on the dashboard afterwards rather than where they were going. Add middleware
@@ -50,9 +49,9 @@ export default async function OfficeLayout({ children }: { children: ReactNode }
     <div className="relative min-h-screen bg-anchor lg:flex">
       <ShellNav links={links} user={{ name: context.name, role: ROLE_LABELS[context.role] }} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* 12px of hazard stripe across the whole window — the one full-bleed yellow on the shell. */}
-        <div className="hazard-band h-3 shrink-0" aria-hidden />
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
+        {/* 3px of signal blue across the whole window — the one full-bleed accent on the shell. */}
+        <div className="h-[3px] shrink-0 bg-signal" aria-hidden />
 
         {/* The top band: the spine of the screen, and where the account and the way out live. The
             Menu button below `lg` is the band's first child, so the band lays it out like anything
@@ -78,7 +77,7 @@ export default async function OfficeLayout({ children }: { children: ReactNode }
             <form action={signOutAction}>
               <button
                 type="submit"
-                className="rounded-md border border-on-anchor-muted/40 px-3 py-1.5 text-sm text-on-anchor hover:border-hivis hover:text-hivis"
+                className="min-h-11 rounded-md border border-on-anchor-muted/40 px-3 py-1.5 text-sm text-on-anchor hover:border-signal-bright hover:text-signal-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-bright"
               >
                 Sign out
               </button>

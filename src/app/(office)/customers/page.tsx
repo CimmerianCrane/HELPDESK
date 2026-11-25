@@ -156,7 +156,7 @@ export default async function CustomersPage({
             name="q"
             defaultValue={q ?? ''}
             placeholder="Name, trading name or UEN"
-            className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           />
         </div>
 
@@ -168,7 +168,7 @@ export default async function CustomersPage({
             id="status"
             name="status"
             defaultValue={status ?? ''}
-            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           >
             <option value="">All</option>
             {CUSTOMER_STATUSES.map((value) => (

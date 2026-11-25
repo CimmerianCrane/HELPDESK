@@ -376,6 +376,9 @@ test('a crane’s whole Phase 2 life, from a compliance rule to the accounting f
   // ---------------------------------------------------------------------------------------------
   await moveJob(page, created.followUpJobId, 'TRIAGED')
 
+  // The Quote and Invoice blocks on the job page are collapsible sections wrapping their own
+  // "Raise a …" disclosure, so the outer summary is opened first.
+  await page.getByText('Quotes', { exact: true }).click()
   await page.getByText('Raise a quote', { exact: true }).click()
   await page.locator('input[name="description"]:visible').first().fill('Replace the hoist brake pads')
   await page.locator('input[name="quantity"]:visible').first().fill('1')
@@ -396,6 +399,9 @@ test('a crane’s whole Phase 2 life, from a compliance rule to the accounting f
   // 8. The reviewed job is invoiced, issued and paid
   // ---------------------------------------------------------------------------------------------
   await page.goto(`/jobs/${created.jobId}`)
+  // The Invoices block opens by itself on a reviewed job; the summary is still clicked so the test
+  // does not depend on that default.
+  await page.getByText('Invoices', { exact: true }).click()
   await page.getByText('Raise an invoice', { exact: true }).click()
   // `:visible` because the job page keeps the quote form in the DOM inside its closed `<details>`.
   await page.locator('input[name="description"]:visible').first().fill('PM visit — hoist brake inspection')

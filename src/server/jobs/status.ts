@@ -91,6 +91,27 @@ export function requiresOnHoldReason(to: JobStatus): boolean {
 }
 
 /**
+ * Whether the technician's last report should complete the job (a report is submitted from the field).
+ *
+ * Two conditions, both required: the job is at a point where completion is the next physical event
+ * (dispatched or in progress), and every crane on the job has a report. The crane is the unit rather
+ * than the crane type — a job with two cranes of one type shares one checklist template, so a
+ * type-based check would call it done after the first report.
+ *
+ * Pure, so the rules are testable without a database and the sync path and any future caller agree.
+ */
+export function shouldCompleteOnReport(
+  status: JobStatus,
+  jobCraneIds: readonly string[],
+  reportedCraneIds: readonly string[],
+): boolean {
+  if (status !== 'DISPATCHED' && status !== 'IN_PROGRESS') return false
+  if (jobCraneIds.length === 0) return false
+  const reported = new Set(reportedCraneIds)
+  return jobCraneIds.every((craneId) => reported.has(craneId))
+}
+
+/**
  * The timestamp field a status stamps, if any. Used by the transition service so the columns are
  * always filled by the same rule rather than by whoever wrote the last status handler.
  */

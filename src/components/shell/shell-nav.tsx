@@ -78,7 +78,7 @@ export function ShellNavTrigger() {
       aria-expanded={open}
       aria-controls="office-nav"
       onClick={() => setOpenedOn(open ? null : pathname)}
-      className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-on-anchor hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hivis lg:hidden"
+      className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-on-anchor hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-bright lg:hidden"
     >
       <svg
         aria-hidden
@@ -101,7 +101,7 @@ export function ShellNavTrigger() {
  * the office and the field. One component, one list (`server/auth/nav.ts`), so no two surfaces can offer
  * different destinations for the same role.
  *
- * One instance moved by CSS: a charcoal sidebar at `lg`, an off-canvas sheet below it. Two copies
+ * One instance moved by CSS: a Harbour-ink sidebar at `lg`, an off-canvas sheet below it. Two copies
  * would give every link two accessible names.
  *
  * Decisions here, all from the app-screen study and the owner's two reviews:
@@ -116,9 +116,8 @@ export function ShellNavTrigger() {
  *   sidebar, and hoisting one area out closes the dead band above the account.
  * - **The account is the bottom block**, so the rake has a base line instead of a void.
  *
- * The current page is Hi-Vis yellow on charcoal — the same read as a barriered edge, and the highest
- * contrast pairing the palette has (9.8:1). Its section heading is yellow too, so the rail says
- * where you are as well as what you are on.
+ * The current page is the signal blue with white text — the one accent on the rail. Its section
+ * heading takes the same blue, so the rail says where you are as well as what you are on.
  *
  * A finder exists because sections keep the register and admin pages below the fold; the rail also
  * collapses to 64px of marks (a remembered desktop preference).
@@ -199,7 +198,7 @@ export function ShellNav({
           collapsed ? 'w-64 lg:w-16' : 'w-64 lg:w-[248px]'
         } ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <div className="hazard-band h-2 shrink-0 lg:h-3" aria-hidden />
+        <div className="h-[3px] shrink-0 bg-signal" aria-hidden />
 
         <div
           className={`flex items-center gap-2.5 px-3 pt-4 pb-3 ${collapsed ? 'lg:justify-center lg:px-0' : ''}`}
@@ -208,15 +207,16 @@ export function ShellNav({
               `/m/jobs` in the field. No second rule to keep in step. */}
           <Link
             href={links[0]?.href ?? '/dashboard'}
-            className="flex min-w-0 items-center gap-2.5 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hivis"
+            className="flex min-w-0 items-center gap-2.5 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal-bright"
           >
+            {/* Deliberately not `priority`: on the office pages the logo is not the LCP, and a
+                preload here is the asset Next's dev overlay reports as unused. */}
             <Image
               src="/cimmerian-mark.png"
               alt=""
               width={28}
               height={28}
               className="size-7 shrink-0 rounded-[3px]"
-              priority
             />
             <span className={`min-w-0 text-on-anchor ${labelClass}`}>
               <span className="block font-display text-[18px] leading-none font-semibold tracking-wide">
@@ -235,7 +235,7 @@ export function ShellNav({
             type="button"
             aria-label="Close navigation"
             onClick={() => setOpen(false)}
-            className="ml-auto rounded-md p-1.5 text-on-anchor-muted hover:bg-white/10 hover:text-on-anchor focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hivis lg:hidden"
+            className="ml-auto rounded-md p-1.5 text-on-anchor-muted hover:bg-white/10 hover:text-on-anchor focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-bright lg:hidden"
           >
             <svg
               aria-hidden
@@ -260,7 +260,7 @@ export function ShellNav({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Find a screen"
             aria-label="Find a screen"
-            className="w-full rounded-md border border-white/10 bg-anchor-soft px-2.5 py-1.5 text-sm text-on-anchor placeholder:text-on-anchor-muted focus:border-hivis focus:outline-none"
+            className="w-full rounded-md border border-white/10 bg-anchor-soft px-2.5 py-1.5 text-sm text-on-anchor placeholder:text-on-anchor-muted focus:border-signal-bright focus:outline-none focus:ring-2 focus:ring-signal-bright/40"
           />
         </div>
 
@@ -315,7 +315,7 @@ export function ShellNav({
           type="button"
           onClick={toggleCollapsed}
           aria-label={collapsed ? 'Show labels' : 'Hide labels'}
-          className={`mx-2 mb-1 hidden items-center gap-2 rounded-md px-2 py-1.5 text-sm text-on-anchor-muted hover:bg-white/10 hover:text-on-anchor focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hivis lg:flex ${
+          className={`mx-2 mb-1 hidden items-center gap-2 rounded-md px-2 py-1.5 text-sm text-on-anchor-muted hover:bg-white/10 hover:text-on-anchor focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-bright lg:flex ${
             collapsed ? 'lg:justify-center lg:px-0' : ''
           }`}
         >
@@ -408,8 +408,8 @@ function Section({
 }
 
 /**
- * One destination. The current page is the Hi-Vis fill with charcoal text — the only place yellow is
- * spent in the rail besides the section heading of the page you are on.
+ * One destination. The current page is the signal-blue fill with white text — the only place the
+ * accent is spent in the rail besides the section heading of the page you are on.
  */
 function NavRow({
   item,
@@ -431,14 +431,14 @@ function NavRow({
       href={item.href}
       title={collapsed ? item.label : undefined}
       aria-current={current ? 'page' : undefined}
-      className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hivis ${
+      className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-bright ${
         collapsed ? 'lg:justify-center lg:px-0' : ''
-      } ${current ? 'bg-hivis font-semibold text-ink' : 'text-on-anchor hover:bg-white/10'}`}
+      } ${current ? 'bg-signal font-semibold text-white' : 'text-on-anchor hover:bg-white/10'}`}
     >
       <Icon
         name={item.icon}
         className={`size-[18px] shrink-0 ${
-          current ? 'text-ink' : sectionCurrent ? 'text-hivis' : 'text-on-anchor-muted'
+          current ? 'text-white' : sectionCurrent ? 'text-signal-bright' : 'text-on-anchor-muted'
         }`}
       />
       <span className={`min-w-0 flex-1 ${collapsed ? 'lg:sr-only' : ''}`}>
@@ -460,11 +460,11 @@ function NavRow({
   )
 }
 
-function Badge({ count, tone = 'hivis' }: { count: number; tone?: 'hivis' | 'ink' }) {
+function Badge({ count, tone = 'signal' }: { count: number; tone?: 'signal' | 'ink' }) {
   return (
     <span
       className={`rounded px-1.5 text-xs font-semibold ${
-        tone === 'hivis' ? 'bg-hivis text-ink' : 'bg-ink text-on-anchor'
+        tone === 'signal' ? 'bg-signal text-white' : 'bg-ink text-on-anchor'
       }`}
     >
       {count > 99 ? '99+' : count}

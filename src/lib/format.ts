@@ -12,6 +12,18 @@ export function formatDate(value: Date | null | undefined, timeZone: string): st
   }).format(value)
 }
 
+/** The long form a page header uses: "Wednesday, 25 November 2026". */
+export function formatLongDate(value: Date | null | undefined, timeZone: string): string {
+  if (!value) return '—'
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(value)
+}
+
 /**
  * A span of milliseconds as something a person reads at a glance: "2d 4h", "3h 05m", "12m".
  *
@@ -37,6 +49,17 @@ export function formatMoney(value: number, currency: string): string {
     currencyDisplay: 'narrowSymbol',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+  }).format(value)
+}
+
+/** The clock time alone, 24-hour: "07:40". Used for a travel state or a visit window. */
+export function formatTime(value: Date | null | undefined, timeZone: string): string {
+  if (!value) return '—'
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
   }).format(value)
 }
 

@@ -69,7 +69,7 @@ export default async function InvoicesPage({
             name="q"
             defaultValue={filters.q}
             placeholder="Invoice number or customer"
-            className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           />
         </div>
 
@@ -81,7 +81,7 @@ export default async function InvoicesPage({
             id="status"
             name="status"
             defaultValue={filters.status}
-            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           >
             <option value="">Everything</option>
             {INVOICE_STATUSES.map((status) => (

@@ -68,7 +68,7 @@ export function TechSignOut() {
         type="button"
         disabled={pending}
         onClick={attempt}
-        className="shrink-0 rounded-md border border-on-anchor-muted/40 px-3 py-1.5 text-sm text-on-anchor active:bg-white/10 disabled:opacity-60"
+        className="min-h-11 shrink-0 rounded-md border border-on-anchor-muted/40 px-3 py-1.5 text-sm text-on-anchor active:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-bright disabled:opacity-60"
       >
         {pending ? 'Signing out…' : 'Sign out'}
       </button>

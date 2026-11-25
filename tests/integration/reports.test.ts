@@ -449,3 +449,58 @@ describe('a job type with no template', () => {
     })
   })
 })
+
+describe('a report completing the job from the field', () => {
+  it('moves an in-progress job to completed when its last crane is reported, and says who did it', async () => {
+    await inRolledBackTx(async (tx) => {
+      const mine = await makeTechnician(tx)
+      const setup = await reportSetup(tx, mine.technician.id)
+      // reportSetup creates the job IN_PROGRESS with one crane on it.
+      const payload = await payloadFor(tx, setup, mine.user)
+
+      await submitReport(mine.context, payload, tx)
+
+      const after = await tx.job.findUniqueOrThrow({ where: { id: setup.job.id } })
+      expect(after.status).toBe('COMPLETED')
+      expect(after.completedAt).not.toBeNull()
+
+      const history = await tx.jobStatusHistory.findMany({
+        where: { jobId: setup.job.id },
+        orderBy: { changedAt: 'asc' },
+      })
+      expect(history.map((row) => row.toStatus)).toEqual(['COMPLETED'])
+      expect(history[0]?.changedById).toBe(mine.user.id)
+    })
+  })
+
+  it('walks dispatched through in progress, because there is no direct move', async () => {
+    await inRolledBackTx(async (tx) => {
+      const mine = await makeTechnician(tx)
+      const setup = await reportSetup(tx, mine.technician.id)
+      await tx.job.update({ where: { id: setup.job.id }, data: { status: 'DISPATCHED' } })
+      const payload = await payloadFor(tx, setup, mine.user)
+
+      await submitReport(mine.context, payload, tx)
+
+      const history = await tx.jobStatusHistory.findMany({
+        where: { jobId: setup.job.id },
+        orderBy: { changedAt: 'asc' },
+      })
+      expect(history.map((row) => row.toStatus)).toEqual(['IN_PROGRESS', 'COMPLETED'])
+      expect((await tx.job.findUniqueOrThrow({ where: { id: setup.job.id } })).status).toBe('COMPLETED')
+    })
+  })
+
+  it('leaves a job alone when it is not at the field stage yet', async () => {
+    await inRolledBackTx(async (tx) => {
+      const mine = await makeTechnician(tx)
+      const setup = await reportSetup(tx, mine.technician.id)
+      await tx.job.update({ where: { id: setup.job.id }, data: { status: 'SCHEDULED' } })
+      const payload = await payloadFor(tx, setup, mine.user)
+
+      await submitReport(mine.context, payload, tx)
+
+      expect((await tx.job.findUniqueOrThrow({ where: { id: setup.job.id } })).status).toBe('SCHEDULED')
+    })
+  })
+})
