@@ -44,7 +44,6 @@ export const APP_NAV: readonly NavItem[] = [
   { href: '/stock-takes', label: 'Stock takes', icon: 'clipboardCheck', capability: 'stock.move', group: 'Inventory' },
 
   { href: '/invoices', label: 'Invoices', icon: 'creditCard', capability: 'invoice.read', group: 'Money' },
-  { href: '/reports/profitability', label: 'Profitability', icon: 'trendingUp', capability: 'report.financial', group: 'Money' },
   { href: '/reports/utilisation', label: 'Utilisation', icon: 'activity', capability: 'report.financial', group: 'Money' },
 
   { href: '/admin/users', label: 'Users', icon: 'user', capability: 'user.manage', group: 'Admin' },

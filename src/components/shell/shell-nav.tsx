@@ -160,8 +160,8 @@ export function ShellNav({
   const primary = sections.filter((section) => section.name !== 'Admin')
   const utilities = sections.filter((section) => section.name === 'Admin')
 
-  // `/reports/profitability` must not light up both Reports and Profitability: the longest matching
-  // href wins, exactly as a nested route should.
+  // `/reports/utilisation` must not light up both Reports and Utilisation: the longest matching href
+  // wins, exactly as a nested route should.
   const currentHref = links
     .filter((link) => pathname === link.href || pathname.startsWith(`${link.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href
