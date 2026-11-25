@@ -45,20 +45,6 @@ async function makeUser(tx: Tx, role: Role) {
   })
 }
 
-function companyInput(overrides: Record<string, unknown> = {}) {
-  return {
-    responseP1: '20',
-    resolutionP1: '120',
-    responseP2: '60',
-    resolutionP2: '240',
-    responseP3: '240',
-    resolutionP3: '1440',
-    responseP4: '720',
-    resolutionP4: '3600',
-    ...overrides,
-  }
-}
-
 describe('the renewal board', () => {
   async function customerWithRenewal(tx: Tx, renewalDate: string) {
     const suffix = testSuffix()
