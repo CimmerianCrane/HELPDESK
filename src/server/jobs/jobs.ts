@@ -27,7 +27,6 @@ import type { AuthContext } from '@/server/auth/types'
 import { nextDocumentNumber } from '@/server/documents/sequence'
 import { notifyDispatchersOfJobP1 } from '@/server/notify/notify'
 import { getSettings } from '@/server/settings/settings'
-import { addMinutes, resolveSlaTargets, slaState, type SlaResult } from '@/server/sla/sla'
 import { canTransition, timestampFieldFor } from './status'
 
 /**
@@ -39,8 +38,6 @@ import { canTransition, timestampFieldFor } from './status'
  *
  *   - **Creation resolves the location.** A job cannot be raised against another customer's crane,
  *     and the crane's site is the truth.
- *   - **SLA deadlines are snapshotted at creation.** `slaResponseDue` / `slaResolveDue` are written
- *     once, so editing an SLA policy next month cannot rewrite whether a job met its target.
  *   - **Every status change writes a history row.** `JobStatusHistory` is the record the brief asks
  *     for (§ rule 7): who moved it, from what, to what, when, and why.
  */
@@ -49,11 +46,6 @@ export interface JobTypeRef {
   id: string
   code: string
   name: string
-}
-
-export interface JobSla {
-  response: SlaResult
-  resolution: SlaResult
 }
 
 export interface JobSummary {
@@ -76,7 +68,6 @@ export interface JobSummary {
   respondedAt: Date | null
   completedAt: Date | null
   closedAt: Date | null
-  sla: JobSla
 }
 
 export interface JobHistoryEntry {
@@ -117,8 +108,6 @@ const jobSelect = {
   customerPoRef: true,
   scheduledStart: true,
   scheduledEnd: true,
-  slaResponseDue: true,
-  slaResolveDue: true,
   reportedAt: true,
   respondedAt: true,
   completedAt: true,
@@ -143,39 +132,7 @@ const followUpSelect = {
 
 type JobRow = Prisma.JobGetPayload<{ select: typeof jobSelect }>
 
-/**
- * SLA state from the snapshotted deadlines rather than from today's policy. `startedAt` is the due
- * date minus the target, which is how the job was priced when it was created.
- */
-export function jobSla(
-  row: {
-    reportedAt: Date | null
-    respondedAt: Date | null
-    completedAt: Date | null
-    closedAt: Date | null
-    slaResponseDue: Date | null
-    slaResolveDue: Date | null
-  },
-  now: Date,
-): JobSla {
-  const window = (due: Date | null, metAt: Date | null): SlaResult => {
-    if (!due) return { dueAt: null, state: 'on-time', remainingMs: null, elapsedMs: null }
-    const startedAt = row.reportedAt
-    const targetMinutes = startedAt
-      ? Math.max(0, Math.round((due.getTime() - startedAt.getTime()) / 60_000))
-      : 0
-    return slaState({ startedAt, targetMinutes, metAt }, now)
-  }
-
-  return {
-    response: window(row.slaResponseDue, row.respondedAt),
-    // Resolution is met when the work is finished, not when it is invoiced: the customer's window is
-    // about the crane being usable again.
-    resolution: window(row.slaResolveDue, row.completedAt ?? row.closedAt),
-  }
-}
-
-function toSummary(row: JobRow, now: Date): JobSummary {
+function toSummary(row: JobRow): JobSummary {
   return {
     id: row.id,
     number: row.number,
@@ -195,7 +152,6 @@ function toSummary(row: JobRow, now: Date): JobSummary {
     respondedAt: row.respondedAt,
     completedAt: row.completedAt,
     closedAt: row.closedAt,
-    sla: jobSla(row, now),
   }
 }
 
@@ -204,20 +160,15 @@ function toSummary(row: JobRow, now: Date): JobSummary {
 // ---------------------------------------------------------------------------
 
 /**
- * The largest list any caller gets. Filters that the database can answer are applied there; the SLA
- * filter is not (its state depends on the snapshotted deadline *and* the clock), so it is applied
- * after the rows come back — which means the page is taken from a capped set rather than from SQL.
- * At the assumed scale (~500 cranes) that cap is the whole book of work.
+ * The largest list any caller gets. At the assumed scale (~500 cranes) that cap is the whole book of
+ * work, so no list is ever silently truncated.
  */
 const MAX_JOB_ROWS = 2_000
 
 /**
  * The company-wide list (brief §8): every filter the brief names, in one place.
  *
- * Everything except the SLA state is a `where` clause. The SLA state is computed by `jobSla`, because
- * "breached" is a function of a snapshotted deadline and the current time, not a column — filtering it
- * in SQL would mean a second implementation of the rule, which is exactly what `sla.ts` exists to
- * prevent.
+ * Every filter is a `where` clause; the page is one query.
  *
  * The date range matches the visit date, falling back to when the job was raised for jobs that have
  * not been scheduled. A range is two wall dates in the operating timezone, so it is resolved with the
@@ -228,7 +179,6 @@ export async function listJobs(
   context: AuthContext,
   rawFilters: unknown = {},
   client: Tx = db,
-  now: Date = new Date(),
   timezone: string | null = null,
 ): Promise<JobSummary[]> {
   assertCan(context, 'job.read.all')
@@ -285,15 +235,7 @@ export async function listJobs(
     take: MAX_JOB_ROWS,
   })
 
-  let summaries = rows.map((row) => toSummary(row, now))
-
-  if (filters.sla) {
-    summaries = summaries.filter((job) =>
-      [job.sla.response, job.sla.resolution].some((sla) => sla.state === filters.sla),
-    )
-  }
-
-  return summaries
+  return rows.map(toSummary)
 }
 
 /**
@@ -343,7 +285,6 @@ export async function getJob(
   context: AuthContext,
   jobId: string,
   client: Tx = db,
-  now: Date = new Date(),
 ): Promise<JobDetail> {
   assertCan(context, 'job.read.all')
 
@@ -357,7 +298,7 @@ export async function getJob(
   ])
 
   return {
-    ...toSummary(row, now),
+    ...toSummary(row),
     description: row.description,
     internalNotes: row.internalNotes,
     customerPoRef: row.customerPoRef,
@@ -431,10 +372,9 @@ function withNames(history: JobHistoryRow[], nameFor: Map<string, string>): JobH
   }))
 }
 
-/** Counts for the dashboard tile: what is live, what is late, and what is stuck. */
+/** Counts for the job list's tiles: what is live, what is urgent, and what is stuck. */
 export interface JobStats {
   open: number
-  breached: number
   onHold: number
   p1Open: number
 }
@@ -444,34 +384,21 @@ const CLOSED_STATUSES: JobStatus[] = ['CLOSED', 'CANCELLED']
 export async function openJobStats(
   context: AuthContext,
   client: Tx = db,
-  now: Date = new Date(),
 ): Promise<JobStats> {
   assertCan(context, 'job.read.all')
 
   const rows = await client.job.findMany({
     where: { ...jobReadWhere(context), status: { notIn: CLOSED_STATUSES } },
-    select: {
-      priority: true,
-      status: true,
-      reportedAt: true,
-      respondedAt: true,
-      completedAt: true,
-      closedAt: true,
-      slaResponseDue: true,
-      slaResolveDue: true,
-    },
+    select: { priority: true, status: true },
   })
 
-  let breached = 0
   let onHold = 0
   let p1Open = 0
   for (const row of rows) {
-    const sla = jobSla(row, now)
-    if (sla.response.state === 'breached' || sla.resolution.state === 'breached') breached += 1
     if (row.status === 'ON_HOLD') onHold += 1
     if (row.priority === 'P1') p1Open += 1
   }
-  return { open: rows.length, breached, onHold, p1Open }
+  return { open: rows.length, onHold, p1Open }
 }
 
 /** Active job types, for a filter or a form that needs to name the kind of work. */
@@ -636,7 +563,7 @@ export interface DueScheduleJobInput {
  *
  * There is no signed-in user to attribute it to and nothing to alert: the location is already known
  * from the schedule's crane, so the scope-based `resolveJobLocation` is bypassed rather than given a
- * forged identity. SLA targets and numbering are the same as any other job — a cron-raised job is a
+ * forged identity. Numbering is the same as any other job — a cron-raised job is a
  * real job the moment it exists.
  */
 export async function createSystemJob(
@@ -663,7 +590,7 @@ export async function createSystemJob(
   return { id: job.id, number: job.number }
 }
 
-/** The shared tail of job creation: SLA snapshot, document number, status history. */
+/** The shared tail of job creation: document number, contract link, status history. */
 async function insertJob(
   tx: Tx,
   input: CreateJobInput,
@@ -683,9 +610,8 @@ async function insertJob(
   })
   if (!jobType) throw new RuleError('That kind of work is not available.')
 
-  // The contract, if one covers this job, decides which SLA row applies. Null means the company-wide
-  // policy. A contract naming cranes covers a job only when it touches one of them; one naming none
-  // covers the whole account.
+  // The contract an agreement covers this job with, if any. A contract naming cranes covers a job only
+  // when it touches one of them; one naming none covers the whole account.
   const contracts = await tx.contract.findMany({
     where: {
       customerId: input.customerId,
@@ -701,8 +627,6 @@ async function insertJob(
       location.craneIds,
     ),
   )
-  const targets = await resolveSlaTargets(input.priority, contract?.id ?? null, tx)
-
   const number = await nextDocumentNumber(tx, 'JOB')
   const job = await tx.job.create({
     data: {
@@ -717,9 +641,6 @@ async function insertJob(
       description: input.description,
       internalNotes: input.internalNotes,
       reportedAt,
-      // Snapshotted once, so a later policy edit cannot rewrite this job's history.
-      slaResponseDue: addMinutes(reportedAt, targets.responseMinutes),
-      slaResolveDue: addMinutes(reportedAt, targets.resolutionMinutes),
       createdById: actorId,
       cranes: { create: location.craneIds.map((craneId) => ({ craneId })) },
       statusHistory: {
@@ -778,7 +699,7 @@ export async function createJob(
     client,
   )
 
-  return toSummary(created, new Date())
+  return toSummary(created)
 }
 
 /**

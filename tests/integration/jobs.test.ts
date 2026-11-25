@@ -15,7 +15,7 @@ import { craneFixtures, inRolledBackTx, testSuffix, type Tx } from './helpers'
 /**
  * Jobs against the real database, inside a transaction that always rolls back.
  *
- * The interesting rules are the ones that cannot be seen in the SQL: the numbering, the SLA snapshot
+ * The interesting rules are the ones that cannot be seen in the SQL: the numbering
  * taken at creation, the history row written with every move, the stamp that is never overwritten,
  * and the refusal to file a job against somebody else's crane or two sites at once.
  */
@@ -59,7 +59,7 @@ function jobInput(base: { customer: { id: string }; jobType: { id: string } }, o
 }
 
 describe('creating a job', () => {
-  it('allocates a number, starts in NEW, snapshots the SLA and writes history plus audit', async () => {
+  it('allocates a number, starts in NEW and writes history plus audit', async () => {
     await inRolledBackTx(async (tx) => {
       const dispatcher = await makeUser(tx, 'DISPATCHER')
       const base = await craneFixtures(tx)
@@ -74,8 +74,6 @@ describe('creating a job', () => {
       expect(job.status).toBe('NEW')
       expect(job.site?.id).toBe(base.site.id)
       expect(job.cranes.map((crane) => crane.id)).toEqual([base.crane.id])
-      expect(job.sla.response.dueAt).not.toBeNull()
-      expect(job.sla.resolution.dueAt).not.toBeNull()
 
       const history = await tx.jobStatusHistory.findMany({ where: { jobId: job.id } })
       expect(history).toHaveLength(1)
@@ -205,7 +203,6 @@ describe('moving a job', () => {
       const triaged = await transitionJob(contextFor(dispatcher), job.id, { status: 'TRIAGED' }, tx)
       expect(triaged.status).toBe('TRIAGED')
       expect(triaged.respondedAt).not.toBeNull()
-      expect(triaged.sla.response.state).toBe('met')
 
       const history = await tx.jobStatusHistory.findMany({
         where: { jobId: job.id },

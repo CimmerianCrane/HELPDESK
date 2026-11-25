@@ -68,7 +68,6 @@ export const CAPABILITIES = [
   'certificate.read',
   'certificate.write',
   'schedule.manage',
-  'sla.manage',
 
   // Inventory (Phase 3)
   'part.read',

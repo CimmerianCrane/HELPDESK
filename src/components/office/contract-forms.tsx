@@ -2,19 +2,14 @@
 
 import { useActionState } from 'react'
 import { IDLE_FORM, type FormState } from '@/server/action-result'
-import { PRIORITIES } from '@/lib/validation/jobs'
-import {
-  CONTRACT_TYPES,
-  CONTRACT_TYPE_LABELS,
-  type ContractPriority,
-} from '@/lib/validation/contracts'
+import { CONTRACT_TYPES, CONTRACT_TYPE_LABELS } from '@/lib/validation/contracts'
 import { FieldError, FormMessage, buttonClass, inputClass, labelClass } from './ui'
 
 /**
  * One contract on the customer page (slice 29). Adds and edits: `values` is null when adding.
  *
- * The four priority rows are the contract's SLA numbers. Blank means "follow the company-wide target
- * for that priority", so the form never shows a number the contract has not actually agreed to.
+ * A contract is the agreed term and what it covers. Its renewal date is what the customers list
+ * watches.
  */
 
 type ServerAction = (state: FormState, formData: FormData) => Promise<FormState>
@@ -29,7 +24,6 @@ export interface ContractFormValues {
   includedVisits: number | null
   scopeNotes: string | null
   coveredCranes: Array<{ id: string; assetTag: string }>
-  targets: Partial<Record<ContractPriority, { responseMinutes: number; resolutionMinutes: number }>>
 }
 
 function toDayInput(value: Date | null): string {
@@ -181,63 +175,6 @@ export function ContractForm({
           </div>
         )}
         <FieldError state={state} name="coveredCraneIds" />
-      </fieldset>
-
-      <fieldset>
-        <legend className={labelClass}>Response and resolution targets</legend>
-        <p className="mt-1 text-xs text-muted">
-          Leave a priority blank to use the company-wide target. A new job snapshots whatever is here
-          at the moment it is raised, so a later change never rewrites history.
-        </p>
-        <div className="mt-2 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-muted">
-                <th className="py-1 pr-3 font-medium">Priority</th>
-                <th className="py-1 pr-3 font-medium">Response (minutes)</th>
-                <th className="py-1 font-medium">Resolution (minutes)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {PRIORITIES.map((priority) => {
-                const target = values?.targets[priority]
-                return (
-                  <tr key={priority}>
-                    <td className="py-1 pr-3 font-medium text-ink">{priority}</td>
-                    <td className="py-1 pr-3">
-                      <input
-                        aria-label={`${priority} response minutes`}
-                        name={`sla${priority}Response`}
-                        type="number"
-                        step="1"
-                        min="1"
-                        defaultValue={target?.responseMinutes ?? ''}
-                        className={inputClass}
-                      />
-                    </td>
-                    <td className="py-1">
-                      <input
-                        aria-label={`${priority} resolution minutes`}
-                        name={`sla${priority}Resolution`}
-                        type="number"
-                        step="1"
-                        min="1"
-                        defaultValue={target?.resolutionMinutes ?? ''}
-                        className={inputClass}
-                      />
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-        {PRIORITIES.map((priority) => (
-          <div key={priority}>
-            <FieldError state={state} name={`sla${priority}Response`} />
-            <FieldError state={state} name={`sla${priority}Resolution`} />
-          </div>
-        ))}
       </fieldset>
 
       <div>

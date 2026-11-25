@@ -356,6 +356,9 @@ test('a P1 breakdown becomes an issued customer report', async ({ page, context 
     .toBe('COMPLETED')
 
   await page.goto('/reports')
+  // Wait for the queue itself before clicking a row: clicking while the previous navigation settles
+  // lands the click on the old page and the link never opens.
+  await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible()
   await page.getByRole('link', { name: job.number }).click()
   await expect(page.getByRole('heading', { name: 'Submitted report' })).toBeVisible()
 

@@ -27,7 +27,7 @@ export function formatLongDate(value: Date | null | undefined, timeZone: string)
 /**
  * A span of milliseconds as something a person reads at a glance: "2d 4h", "3h 05m", "12m".
  *
- * Used for SLA countdowns and elapsed time, where the exact second is noise. Negative input is
+ * Used for countdowns and elapsed time, where the exact second is noise. Negative input is
  * formatted by absolute value — the caller says "overdue" or "remaining" around it.
  */
 export function formatDuration(ms: number): string {

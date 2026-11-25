@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
 /**
  * The office board (brief §8; UI-REVIEW §5b). Harbour Blue: the day board is the page — today's
  * jobs grouped by site, with the crew and a derived travel state — and nothing else. Exceptions
- * (P1s, SLA breaches, late visits, invoicing, the next 30 days) live on the screens that own them,
+ * (P1s, late visits, invoicing, the next 30 days) live on the screens that own them,
  * so this page never repeats a count that can be read in full elsewhere.
  */
 export default async function DashboardPage() {

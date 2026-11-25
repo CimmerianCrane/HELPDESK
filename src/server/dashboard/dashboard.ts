@@ -11,7 +11,7 @@ import { initials, siteTravel, type TodayTravel, type TravelInput } from './trav
  * The office day board (brief §8; UI-REVIEW §5b).
  *
  * One question: who is where today. It reads today's open jobs in one query, groups them by site,
- * and derives each site's travel state from job state. Counts about P1s, SLAs, invoicing and the
+ * and derives each site's travel state from job state. Counts about P1s, invoicing and the
  * next 30 days live on the screens that own them (`/jobs`, `/schedules`, `/certificates`); this page
  * does not repeat them.
  */

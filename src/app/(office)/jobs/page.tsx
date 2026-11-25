@@ -1,8 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { JobSlaBadge, JobStatusBadge } from '@/components/office/job-badges'
+import { JobStatusBadge, PriorityBadge } from '@/components/office/job-badges'
 import { SavedFilters } from '@/components/office/saved-filters'
-import { PriorityBadge } from '@/components/office/job-badges'
 import { cardClass, inputClass } from '@/components/office/ui'
 import { formatDateTime } from '@/lib/format'
 import { pageNumber } from '@/lib/validation/jobs'
@@ -61,7 +60,6 @@ export default async function JobsPage({
     technicianId: single('technicianId'),
     from: single('from'),
     to: single('to'),
-    sla: single('sla'),
     sort: single('sort'),
   }
 
@@ -71,7 +69,7 @@ export default async function JobsPage({
   ).toString()
 
   const [jobs, stats, saved, technicians, jobTypes] = await Promise.all([
-    listJobs(context, filters, undefined, new Date(), settings.timezone),
+    listJobs(context, filters, undefined, settings.timezone),
     openJobStats(context),
     listSavedJobFilters(context),
     can(context.role, 'job.schedule')
@@ -87,10 +85,9 @@ export default async function JobsPage({
   const mayCreate = can(context.role, 'job.create')
   const filtered = currentQuery !== ''
 
-  // A saved link like "?sla=breached&sort=scheduled" must not render a list the reader cannot
-  // explain, so the extra filters force their disclosure open.
+  // A saved link like "?sort=scheduled" must not render a list the reader cannot explain, so the
+  // extra filters force their disclosure open.
   const advancedCount = [
-    filters.sla,
     filters.technicianId,
     filters.jobTypeId,
     filters.from,
@@ -134,15 +131,15 @@ export default async function JobsPage({
           <dd className="mt-1 text-2xl font-semibold text-ink">{stats.open}</dd>
         </div>
         <div className={`${cardClass} py-4`}>
-          <dt className="text-xs font-medium text-muted">Past an SLA target</dt>
+          <dt className="text-xs font-medium text-muted">Open P1</dt>
           <dd
             className={
-              stats.breached > 0
+              stats.p1Open > 0
                 ? 'mt-1 text-2xl font-semibold text-neg'
                 : 'mt-1 text-2xl font-semibold text-ink'
             }
           >
-            {stats.breached}
+            {stats.p1Open}
           </dd>
         </div>
         <div className={`${cardClass} py-4`}>
@@ -212,18 +209,6 @@ export default async function JobsPage({
           </summary>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label htmlFor="sla" className="block text-sm font-medium text-ink">
-                SLA state
-              </label>
-              <select id="sla" name="sla" defaultValue={filters.sla} className={inputClass}>
-                <option value="">Any</option>
-                <option value="breached">Breached</option>
-                <option value="at-risk">At risk</option>
-                <option value="on-time">On time</option>
-              </select>
-            </div>
-
             <div>
               <label htmlFor="technicianId" className="block text-sm font-medium text-ink">
                 Technician
@@ -383,9 +368,6 @@ export default async function JobsPage({
                   ) : null}
                 </div>
 
-                <div className="mt-2">
-                  <WorstSla sla={job.sla} />
-                </div>
               </li>
             ))}
           </ul>
@@ -414,9 +396,6 @@ export default async function JobsPage({
                         {job.number}
                       </Link>
                       <span className="mt-0.5 block text-xs text-muted">{job.jobType.name}</span>
-                      <div className="mt-1.5">
-                        <WorstSla sla={job.sla} />
-                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <Link href={`/customers/${job.customer.id}`} className="text-ink underline">
@@ -492,17 +471,3 @@ export default async function JobsPage({
   )
 }
 
-/**
- * One SLA chip for a row, showing the clock that is in more trouble.
- *
- * Two stacked badges per row made every row tall and made the reader compare two clocks to find the
- * one that matters. The label names which clock it is, so "Response — 3h left" is still specific.
- */
-function WorstSla({ sla }: { sla: { response: import('@/server/sla/sla').SlaResult; resolution: import('@/server/sla/sla').SlaResult } }) {
-  const rank = { met: 0, 'on-time': 1, 'at-risk': 2, breached: 3 } as const
-  const worse =
-    rank[sla.resolution.state as keyof typeof rank] > rank[sla.response.state as keyof typeof rank]
-      ? sla.resolution
-      : sla.response
-  return <JobSlaBadge label="SLA" sla={worse} />
-}

@@ -41,8 +41,8 @@ export default async function NewJobPage() {
         </Link>
         <h1 className="mt-2 text-title font-semibold text-ink">Create a job</h1>
         <p className="mt-1 text-muted">
-          The job number is allocated on save, and its response and resolution targets are fixed from
-          that moment so a later change to the SLA policy cannot rewrite this job&apos;s history.
+          The job number is allocated on save. Plan the visit on the next screen to put it on the
+          board.
         </p>
       </div>
 

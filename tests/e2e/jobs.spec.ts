@@ -49,8 +49,6 @@ test.beforeAll(async () => {
       cranes: { create: { craneId: crane.id } },
       // A visit mid-month, so the calendar has something to put on a square.
       scheduledStart: new Date('2027-03-10T02:00:00Z'),
-      slaResponseDue: new Date(Date.now() + 3600_000),
-      slaResolveDue: new Date(Date.now() + 86_400_000),
     },
   })
 
@@ -116,9 +114,9 @@ test('the job list filters and exports', async ({ page }) => {
 
   // The six quieter filters are one disclosure away: their summary is always visible, their fields
   // are not until it is opened — and a URL that sets one opens it.
-  await expect(page.getByLabel('SLA state')).not.toBeVisible()
-  await page.goto(`/jobs?q=${tag}&sla=breached`)
-  await expect(page.getByLabel('SLA state')).toBeVisible()
+  await expect(page.getByLabel('Technician')).not.toBeVisible()
+  await page.goto(`/jobs?q=${tag}&technicianId=anyone`)
+  await expect(page.getByLabel('Technician')).toBeVisible()
 })
 
 test('a saved filter comes back as one click, and can be deleted', async ({ page }) => {

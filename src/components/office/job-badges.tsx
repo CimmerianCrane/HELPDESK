@@ -1,6 +1,4 @@
 import type { JobStatus, OnHoldReason, Priority } from '@prisma/client'
-import { formatDuration } from '@/lib/format'
-import type { SlaResult } from '@/server/sla/sla'
 import { JOB_STATUS_LABELS, ON_HOLD_REASON_LABELS, PRIORITY_SHORT_LABELS } from '@/server/jobs/labels'
 import { DUE_BUCKET_LABELS, type DueBucket } from '@/server/schedules/recurrence'
 
@@ -100,39 +98,6 @@ export function OnHoldBadge({ reason, note }: { reason: OnHoldReason; note: stri
       title={note ?? undefined}
     >
       On hold — {ON_HOLD_REASON_LABELS[reason]}
-    </span>
-  )
-}
-
-/** The SLA state, with the numbers a dispatcher needs: how long is left, or how late it is. */
-export function JobSlaBadge({ label, sla }: { label: string; sla: SlaResult }) {
-  let detail = 'No clock'
-  if (sla.dueAt) {
-    if (sla.state === 'met') {
-      detail = `Met${sla.elapsedMs !== null ? ` in ${formatDuration(sla.elapsedMs)}` : ''}`
-    } else if (sla.state === 'breached') {
-      detail =
-        sla.elapsedMs !== null && sla.elapsedMs < 0 ? `Overdue ${formatDuration(sla.elapsedMs)}` : 'Breached'
-    } else if (sla.remainingMs !== null) {
-      detail = `${formatDuration(sla.remainingMs)} left`
-    }
-  }
-
-  const styles =
-    sla.state === 'breached'
-      ? LATE
-      : sla.state === 'at-risk'
-        ? WAITING
-        : 'border-line bg-field text-muted'
-
-  return (
-    <span
-      className={`inline-flex flex-col rounded border px-2 py-1 leading-tight whitespace-nowrap ${styles}`}
-      title={sla.dueAt ? `Due ${sla.dueAt.toISOString()}` : undefined}
-    >
-      {/* Label above value: inlined, "Response No clock" reads as one sentence at table width. */}
-      <span className="text-[10px] opacity-70">{label}</span>
-      <span className="text-xs font-medium">{detail}</span>
     </span>
   )
 }

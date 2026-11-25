@@ -140,9 +140,6 @@ export const updateJobSchema = z.object({
 /** How the company-wide list is ordered. Anything else falls back to the working order. */
 export const JOB_SORTS = ['default', 'newest', 'scheduled'] as const
 
-/** The three states a job's SLA can be filtered by. `met` is a result, not a thing to search for. */
-export const SLA_FILTER_STATES = ['breached', 'at-risk', 'on-time'] as const
-
 /**
  * A whole number out of a query string, or the fallback. Total rather than throwing: a hand-edited
  * `?page=abc` should show page one, not an error page.
@@ -168,7 +165,6 @@ export const jobFilterSchema = z.object({
   /** `YYYY-MM-DD`, inclusive of both ends. Read as wall dates in the operating timezone. */
   from: z.string().trim().max(10).optional().default(''),
   to: z.string().trim().max(10).optional().default(''),
-  sla: emptyToNull(z.enum(SLA_FILTER_STATES)),
   sort: emptyToNull(z.enum(JOB_SORTS)),
 })
 
