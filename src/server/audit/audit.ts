@@ -226,8 +226,6 @@ export interface AuditEntityLabel {
 const ENTITY_HREFS: Record<string, (id: string) => string> = {
   // Schedules have no page of their own; the crane is where they live and where they are read.
   CraneSchedule: () => '/schedules',
-  // Rules have one screen; it lists them all, so the id need not appear in the link.
-  ComplianceRule: () => '/admin/compliance',
   // The SLA screen edits the company-wide rows; a contract's targets are read on its customer page.
   SlaPolicy: () => '/admin/sla',
   Job: (id) => `/jobs/${id}`,

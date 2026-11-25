@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Role } from '@prisma/client'
-import { ForbiddenError, RuleError } from '@/server/auth/errors'
+import { RuleError } from '@/server/auth/errors'
 import type { AuthContext } from '@/server/auth/types'
 import {
   acknowledgeReregistration,
@@ -8,21 +8,16 @@ import {
   updateCrane,
 } from '@/server/cranes/cranes'
 import { updateCustomer } from '@/server/customers/customers'
-import {
-  createComplianceRule,
-  listComplianceRules,
-  rulesForCraneType,
-  updateComplianceRule,
-} from '@/server/compliance/rules'
+import { rulesForCraneType } from '@/server/compliance/rules'
 import { createSchedule } from '@/server/schedules/schedules'
 import { craneFixtures, inRolledBackTx, testSuffix, type Tx } from './helpers'
 
 /**
  * Compliance rules against the real database, inside a transaction that always rolls back (slice 14).
  *
- * The cases that matter are the ones no screen shows: that a dispatcher can adopt a rule but not
- * write one, that a second rule in force for the same question is refused, and that the changes the
- * brief says may require re-registration actually raise the prompt on the crane.
+ * The cases that matter are the ones no screen shows: that a dispatcher is offered the in-force
+ * rules for a crane type and no others, that a schedule takes its kind and interval from the rule it
+ * adopts, and that the changes the brief says may re-register a crane actually raise the prompt.
  */
 
 function contextFor(
@@ -53,89 +48,38 @@ async function makeUser(tx: Tx, role: Role) {
   })
 }
 
-function ruleInput(overrides: Record<string, unknown> = {}) {
-  return {
-    craneType: 'OVERHEAD',
-    scheduleType: 'ANNUAL_EXAMINATION',
-    intervalMonths: '12',
-    requiresAE: 'on',
-    isActive: 'on',
-    sourceReference: `Test rule ${testSuffix()}`,
-    reviewedAt: '2026-10-01',
-    ...overrides,
-  }
+/**
+ * Rules are configuration with no write screen, so the test inserts one the way the seed does.
+ * `reviewedAt` is the date somebody last checked it against the circular it cites.
+ */
+function makeRule(tx: Tx, overrides: Partial<Parameters<Tx['complianceRule']['create']>[0]['data']> = {}) {
+  return tx.complianceRule.create({
+    data: {
+      craneType: 'OVERHEAD',
+      scheduleType: 'ANNUAL_EXAMINATION',
+      intervalMonths: 12,
+      requiresAE: true,
+      isActive: true,
+      sourceReference: `Test rule ${testSuffix()}`,
+      reviewedAt: new Date('2026-10-01T00:00:00.000Z'),
+      ...overrides,
+    },
+  })
 }
 
-describe('compliance rules', () => {
-  it('lets an administrator create one, and audit-logs who signed it off', async () => {
+describe('the rule picker', () => {
+  it('offers a dispatcher only the rules in force for that kind of crane', async () => {
     await inRolledBackTx(async (tx) => {
-      const admin = await makeUser(tx, 'ADMIN')
-
-      const rule = await createComplianceRule(contextFor(admin), ruleInput(), tx)
-
-      expect(rule.inForce).toBe(true)
-      expect(rule.intervalMonths).toBe(12)
-      expect(rule.reviewedAt?.toISOString()).toBe('2026-10-01T00:00:00.000Z')
-
-      const entry = await tx.auditLog.findFirst({
-        where: { entity: 'ComplianceRule', entityId: rule.id, action: 'CREATE' },
-      })
-      expect(entry).not.toBeNull()
-      expect(entry?.userId).toBe(admin.id)
-      expect(entry?.after).toMatchObject({ requiresAE: true, intervalMonths: 12 })
-    })
-  })
-
-  it('denies a dispatcher the ability to write one', async () => {
-    await inRolledBackTx(async (tx) => {
-      const dispatcher = await makeUser(tx, 'DISPATCHER')
-
-      await expect(createComplianceRule(contextFor(dispatcher), ruleInput(), tx)).rejects.toThrow(
-        ForbiddenError,
-      )
-    })
-  })
-
-  it('refuses a second rule in force for the same crane type and obligation', async () => {
-    await inRolledBackTx(async (tx) => {
-      const admin = contextFor(await makeUser(tx, 'ADMIN'))
-      const first = await createComplianceRule(admin, ruleInput(), tx)
-
-      await expect(createComplianceRule(admin, ruleInput(), tx)).rejects.toThrow(RuleError)
-
-      // Ending the first is what makes room for its replacement.
-      await updateComplianceRule(
-        admin,
-        first.id,
-        ruleInput({ sourceReference: first.sourceReference, effectiveTo: '2026-01-31' }),
-        tx,
-      )
-      const replacement = await createComplianceRule(
-        admin,
-        ruleInput({ effectiveFrom: '2026-02-01' }),
-        tx,
-      )
-      expect(replacement.inForce).toBe(true)
-    })
-  })
-
-  it('offers a dispatcher the in-force rules for a crane type, without letting them write one', async () => {
-    await inRolledBackTx(async (tx) => {
-      const admin = contextFor(await makeUser(tx, 'ADMIN'))
       const dispatcher = contextFor(await makeUser(tx, 'DISPATCHER'))
-      const live = await createComplianceRule(admin, ruleInput(), tx)
-      const stopped = await createComplianceRule(
-        admin,
-        ruleInput({ scheduleType: 'LOAD_TEST', isActive: '' }),
-        tx,
-      )
+      const live = await makeRule(tx)
+      const stopped = await makeRule(tx, { scheduleType: 'LOAD_TEST', isActive: false })
+      const otherType = await makeRule(tx, { craneType: 'TOWER' })
 
       const offered = await rulesForCraneType(dispatcher, 'OVERHEAD', tx)
       const ids = offered.map((row) => row.id)
       expect(ids).toContain(live.id)
       expect(ids).not.toContain(stopped.id)
-
-      await expect(listComplianceRules(dispatcher, tx)).rejects.toThrow(ForbiddenError)
+      expect(ids).not.toContain(otherType.id)
     })
   })
 })
@@ -143,10 +87,9 @@ describe('compliance rules', () => {
 describe('a schedule adopting a rule', () => {
   it('takes the kind and interval from the rule and records the citation', async () => {
     await inRolledBackTx(async (tx) => {
-      const admin = contextFor(await makeUser(tx, 'ADMIN'))
       const dispatcher = contextFor(await makeUser(tx, 'DISPATCHER'))
       const { crane } = await craneFixtures(tx)
-      const rule = await createComplianceRule(admin, ruleInput(), tx)
+      const rule = await makeRule(tx)
 
       // The form's own kind and interval are deliberately wrong: the rule decides both.
       const schedule = await createSchedule(
@@ -167,9 +110,6 @@ describe('a schedule adopting a rule', () => {
       expect(schedule.ruleId).toBe(rule.id)
       expect(schedule.ruleReference).toBe(rule.sourceReference)
       expect(schedule.requiresAE).toBe(true)
-
-      expect((await listComplianceRules(admin, tx)).find((row) => row.id === rule.id)?.adoptedCount)
-        .toBe(1)
     })
   })
 
@@ -177,7 +117,7 @@ describe('a schedule adopting a rule', () => {
     await inRolledBackTx(async (tx) => {
       const admin = contextFor(await makeUser(tx, 'ADMIN'))
       const { crane } = await craneFixtures(tx) // an OVERHEAD crane
-      const rule = await createComplianceRule(admin, ruleInput({ craneType: 'TOWER' }), tx)
+      const rule = await makeRule(tx, { craneType: 'TOWER' })
 
       await expect(
         createSchedule(
@@ -193,7 +133,7 @@ describe('a schedule adopting a rule', () => {
     await inRolledBackTx(async (tx) => {
       const admin = contextFor(await makeUser(tx, 'ADMIN'))
       const { crane } = await craneFixtures(tx)
-      const rule = await createComplianceRule(admin, ruleInput({ effectiveTo: '2025-01-31' }), tx)
+      const rule = await makeRule(tx, { effectiveTo: new Date('2025-01-31T00:00:00.000Z') })
 
       await expect(
         createSchedule(

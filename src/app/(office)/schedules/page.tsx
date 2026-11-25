@@ -212,8 +212,8 @@ export default async function SchedulesPage({
         <section className={cardClass}>
           <h2 className="font-semibold text-ink">Add a schedule</h2>
           <p className="mt-1 mb-5 text-sm text-muted">
-            Intervals are yours to set here. Nothing in the app decides one for you — that is what the
-            compliance rules in slice 14 will be for, with a source reference beside each.
+            Intervals are yours to set here, or copy one from a compliance rule when the obligation is
+            statutory. Nothing in the app decides one for you.
           </p>
           <CreateScheduleForm />
         </section>

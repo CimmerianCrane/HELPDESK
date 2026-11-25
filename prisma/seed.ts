@@ -1357,12 +1357,6 @@ async function main() {
       description:
         'Block assignment of a technician whose required competency has expired. When false, warn only.',
     },
-    {
-      key: 'complianceNotice',
-      value:
-        'Rules are configured by your team. Verify against current MOM requirements with your Authorised Examiner.',
-      description: 'Standing notice shown on the compliance rules admin screen (brief §7.4).',
-    },
   ]
 
   for (const setting of defaults) {

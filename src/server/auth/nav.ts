@@ -47,7 +47,6 @@ export const APP_NAV: readonly NavItem[] = [
   { href: '/reports/utilisation', label: 'Utilisation', icon: 'activity', capability: 'report.financial', group: 'Money' },
 
   { href: '/admin/users', label: 'Users', icon: 'user', capability: 'user.manage', group: 'Admin' },
-  { href: '/admin/compliance', label: 'Compliance', icon: 'shield', capability: 'compliancerule.manage', group: 'Admin' },
   { href: '/admin/sla', label: 'Service levels', icon: 'clock', capability: 'sla.manage', group: 'Admin' },
   { href: '/admin/audit', label: 'Audit', icon: 'history', capability: 'audit.read', group: 'Admin' },
   { href: '/admin/system', label: 'System', icon: 'settings', capability: 'user.manage', group: 'Admin' },

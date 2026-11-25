@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic'
  * Before this screen the four numbers every job fell back to lived in `DEFAULT_SLA_POLICIES`, a code
  * constant, and only the seed could write the rows over them. That made a business target something
  * only a deploy could change. They are contractual, so they are configuration, and configuration has
- * a screen — the same reasoning `/admin/compliance` rests on.
+ * a screen.
  *
  * Contract overrides are deliberately not editable here: they are one customer's agreed terms and
  * belong with that customer, on its own page.

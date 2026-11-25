@@ -120,7 +120,7 @@ The terms that change how code is written. The business vocabulary is in brief �
 | **Company inspection** | Work our technicians do and report on. Never called a certificate, never implies statutory status |
 | **Servicing checklist form** | The per-crane `Report` a technician submits after a PM visit. Every answered line is graded 1–4 with a comment; grades live in `Report.data.grades` keyed by `ChecklistItem.code`. The sheet is the job type's default, or a `ChecklistTemplate` naming the crane's type. Keeps its `RPT-…` number |
 | **Service Report** | Its own row, one per job (`ServiceReport`, `@@unique([jobId])`) — it belongs to the visit, not the crane. Prose generated from the graded checklist forms, rewordable by the office. Numbered `SR<yy><mm><nnn>` on approval |
-| **ComplianceRule** | Editable configuration mapping crane type → interval + whether an AE is required. Never hard-coded |
+| **ComplianceRule** | Seeded configuration mapping crane type → interval + whether an AE is required. Never hard-coded; adopted by a `CraneSchedule` |
 | **StockMovement** | One append-only row per change to stock, posted through `postMovement`, which moves the `StockLevel` in the same transaction |
 
 ---
@@ -135,9 +135,11 @@ The terms that change how code is written. The business vocabulary is in brief �
    check is the real one. A technician must never read another technician's jobs or any data belonging to another
    customer.
 2. **Compliance rules are data, not code.** Intervals, whether an AE is required, and the legal reference live in
-   `ComplianceRule` + `CraneSchedule` and are editable by Admin, each carrying a free-text **source/reference** and a
-   `reviewedAt` date. Never invent or hard-code a regulatory fact. The admin screen carries the standing notice:
-   *"Rules are configured by your team. Verify against current MOM requirements with your Authorised Examiner."*
+   `ComplianceRule` + `CraneSchedule`, each carrying a free-text **source/reference** and a `reviewedAt` date. Never
+   invent or hard-code a regulatory fact. There is no screen that writes them: a rule is seeded configuration, changed
+   through `prisma/seed.ts` or by a maintainer. A schedule adopts a rule through the crane page's picker, which copies
+   the kind, interval and citation onto the schedule. Verify every rule against current MOM requirements with your
+   Authorised Examiner before it goes in.
 3. **Company inspection ≠ statutory certificate.** Keep them distinct in the data model, the UI wording and the PDFs.
    Our reports never claim to be statutory certificates.
 4. **Never hard-delete reports, certificates or audit logs.** Soft-delete and archival only.
