@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMinutes, slaState, ticketSla } from '@/server/sla/sla'
+import { addMinutes, slaState } from '@/server/sla/sla'
 
 /**
  * SLA arithmetic, with no database and no wall clock. Every boundary here is a boundary somebody
@@ -68,41 +68,5 @@ describe('slaState', () => {
     )
     expect(state.state).toBe('breached')
     expect(state.elapsedMs).toBe(45 * 60_000)
-  })
-})
-
-describe('ticketSla', () => {
-  const targets = { responseMinutes: 30, resolutionMinutes: 240 }
-  const ticket = {
-    priority: 'P1' as const,
-    reportedAt: START,
-    respondedAt: new Date('2026-03-02T09:20:00.000Z'),
-    closedAt: null,
-  }
-
-  it('stops the response clock at triage and leaves resolution running', () => {
-    const sla = ticketSla(ticket, targets, new Date('2026-03-02T11:00:00.000Z'))
-    expect(sla.response.state).toBe('met')
-    expect(sla.resolution.state).toBe('on-time')
-    expect(sla.resolution.dueAt?.toISOString()).toBe('2026-03-02T13:00:00.000Z')
-    expect(sla.targets).toEqual(targets)
-  })
-
-  it('stops the resolution clock at close', () => {
-    const sla = ticketSla(
-      { ...ticket, closedAt: new Date('2026-03-02T12:59:00.000Z') },
-      targets,
-      new Date('2026-03-03T09:00:00.000Z'),
-    )
-    expect(sla.resolution.state).toBe('met')
-  })
-
-  it('reports a resolution that ran past its target as breached even once closed', () => {
-    const sla = ticketSla(
-      { ...ticket, closedAt: new Date('2026-03-02T14:00:00.000Z') },
-      targets,
-      new Date('2026-03-02T15:00:00.000Z'),
-    )
-    expect(sla.resolution.state).toBe('breached')
   })
 })

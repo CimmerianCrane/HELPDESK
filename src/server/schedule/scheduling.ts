@@ -48,7 +48,7 @@ import {
  *
  *   - **A competency gap is a refusal; a clash is a warning with an override.** The setting decides
  *     whether a gap blocks. A double-booking or a clash with leave only warns, and the caller passes
- *     `override` to proceed — a missing ticket cannot be waved through by a tired dispatcher at
+ *     `override` to proceed — a missing qualification cannot be waved through by a tired dispatcher at
  *     18:00, but a busy afternoon sometimes has to be.
  *   - **Assigning a technician with a date moves the job to SCHEDULED.** A dated, staffed job left in
  *     TRIAGED would make the board and the lifecycle disagree. The move writes the same history row

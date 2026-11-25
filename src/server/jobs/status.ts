@@ -3,7 +3,7 @@ import type { JobStatus, OnHoldReason } from '@prisma/client'
 /**
  * The job lifecycle (brief §4.2), as data and pure functions.
  *
- * `Enquiry/Ticket → Triage → Quote (optional) → Scheduled → Dispatched → In Progress → Completed →
+ * `New → Triage → Quote (optional) → Scheduled → Dispatched → In Progress → Completed →
  * Reviewed → Invoiced → Closed`, plus On Hold and Cancelled. Two things make this more than a list:
  *
  *   - **Not every transition is legal.** Skipping from NEW straight to CLOSED would erase the record

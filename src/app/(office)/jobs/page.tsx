@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { JobSlaBadge, JobStatusBadge } from '@/components/office/job-badges'
 import { SavedFilters } from '@/components/office/saved-filters'
-import { PriorityBadge } from '@/components/office/ticket-badges'
+import { PriorityBadge } from '@/components/office/job-badges'
 import { cardClass, inputClass } from '@/components/office/ui'
 import { formatDateTime } from '@/lib/format'
 import { pageNumber } from '@/lib/validation/jobs'
@@ -14,7 +14,7 @@ import { listJobs, listJobTypes, openJobStats } from '@/server/jobs/jobs'
 import { listSavedJobFilters } from '@/server/jobs/saved-filters'
 import { listTechnicians } from '@/server/schedule/roster'
 import { getSettings } from '@/server/settings/settings'
-import { PRIORITY_SHORT_LABELS } from '@/server/tickets/labels'
+import { PRIORITY_SHORT_LABELS } from '@/server/jobs/labels'
 import { deleteJobFilterAction, saveJobFilterAction } from './filter-actions'
 
 export const metadata: Metadata = { title: 'Jobs — Cimmerian Crane Services' }
@@ -340,7 +340,7 @@ export default async function JobsPage({
             {filtered
               ? 'Try a shorter search, or clear the filters.'
               : mayCreate
-                ? 'Raise one directly, or turn a triaged ticket into jobs.'
+                ? 'Raise one with Create a job.'
                 : 'Jobs appear here once the office has decided what is happening.'}
           </p>
         </div>
@@ -414,14 +414,6 @@ export default async function JobsPage({
                         {job.number}
                       </Link>
                       <span className="mt-0.5 block text-xs text-muted">{job.jobType.name}</span>
-                      {job.ticket ? (
-                        <Link
-                          href={`/tickets/${job.ticket.id}`}
-                          className="mt-0.5 block text-xs text-muted underline"
-                        >
-                          from {job.ticket.number}
-                        </Link>
-                      ) : null}
                       <div className="mt-1.5">
                         <WorstSla sla={job.sla} />
                       </div>

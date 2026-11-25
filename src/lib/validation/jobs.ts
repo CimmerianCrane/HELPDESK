@@ -19,6 +19,13 @@ const optionalText = (max: number) =>
 const requiredText = (max: number, message: string) =>
   z.string().trim().min(1, message).max(max, `Use ${max} characters or fewer.`)
 
+/**
+ * The four priorities on a job (brief §4.3). Spelled out rather than derived from `@prisma/client`:
+ * this file is imported by client components, and the Prisma runtime has no business in a browser
+ * bundle. Contracts read it too, for the same reason.
+ */
+export const PRIORITIES = ['P1', 'P2', 'P3', 'P4'] as const
+
 // Spelled out rather than derived from `@prisma/client`: this schema is imported by client
 // components, and the Prisma runtime has no business in a browser bundle.
 export const jobStatusSchema = z.enum([
@@ -63,31 +70,10 @@ export const createJobSchema = z.object({
   siteId: optionalText(40),
   jobTypeId: requiredText(40, 'Choose the kind of work.'),
   craneIds: craneIdsSchema,
-  ticketId: optionalText(40),
   priority: z.enum(['P1', 'P2', 'P3', 'P4']).default('P3'),
   description: optionalText(2000),
   internalNotes: optionalText(4000),
 })
-
-/**
- * A job made from a ticket inherits the ticket's customer, site and cranes, so the only decisions
- * left are what kind of work it is, how urgent, and what to tell the technician.
- *
- * One ticket can become several jobs — a breakdown visit and a follow-up load test are different
- * work with different technicians — so conversion takes a list. The cap is a guard against a form
- * that posted a hundred rows, not a business rule.
- */
-export const ticketJobSchema = z.object({
-  jobTypeId: requiredText(40, 'Choose the kind of work.'),
-  priority: z.enum(['P1', 'P2', 'P3', 'P4']).default('P3'),
-  description: optionalText(2000),
-})
-
-export const convertTicketSchema = z.object({
-  jobs: z.array(ticketJobSchema).min(1, 'Create at least one job.').max(20),
-})
-
-export type TicketJobInput = z.infer<typeof ticketJobSchema>
 
 export const transitionJobSchema = z
   .object({
@@ -178,8 +164,6 @@ export const jobFilterSchema = z.object({
   priority: emptyToNull(z.enum(['P1', 'P2', 'P3', 'P4'])),
   customerId: z.string().trim().max(40).optional().default(''),
   jobTypeId: z.string().trim().max(40).optional().default(''),
-  /** The ticket screen asks for the jobs raised from one call. */
-  ticketId: z.string().trim().max(40).optional().default(''),
   technicianId: z.string().trim().max(40).optional().default(''),
   /** `YYYY-MM-DD`, inclusive of both ends. Read as wall dates in the operating timezone. */
   from: z.string().trim().max(10).optional().default(''),

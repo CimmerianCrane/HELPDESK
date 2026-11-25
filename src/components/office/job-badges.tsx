@@ -1,11 +1,11 @@
-import type { JobStatus, OnHoldReason } from '@prisma/client'
+import type { JobStatus, OnHoldReason, Priority } from '@prisma/client'
 import { formatDuration } from '@/lib/format'
 import type { SlaResult } from '@/server/sla/sla'
-import { JOB_STATUS_LABELS, ON_HOLD_REASON_LABELS } from '@/server/jobs/labels'
+import { JOB_STATUS_LABELS, ON_HOLD_REASON_LABELS, PRIORITY_SHORT_LABELS } from '@/server/jobs/labels'
 import { DUE_BUCKET_LABELS, type DueBucket } from '@/server/schedules/recurrence'
 
 /**
- * Job state on screen. Server components, like the ticket badges: colour means one thing everywhere,
+ * Job state on screen. Server components: colour means one thing everywhere,
  * and an on-hold job always shows why.
  *
  * Harbour Blue: a lifecycle state is not news, so the ladder is neutral and finished work is quiet —
@@ -54,6 +54,22 @@ const PLAIN_STATUS_STYLES: Record<JobStatus, string> = {
   INVOICED: 'bg-raised text-ink',
   CLOSED: 'bg-panel text-muted',
   CANCELLED: 'bg-sheet text-faint line-through',
+}
+
+const PRIORITY_STYLES: Record<Priority, string> = {
+  P1: 'border-neg/40 bg-neg/10 font-semibold text-neg',
+  P2: 'border-warn/40 bg-warn/10 text-warn',
+  P3: 'border-line bg-sheet text-ink',
+  P4: 'border-line bg-field text-muted',
+}
+
+/** How urgent the job is. Used on the job list, the job screen and the technician's phone. */
+export function PriorityBadge({ priority }: { priority: Priority }) {
+  return (
+    <span className={`inline-block rounded border px-2 py-0.5 text-xs ${PRIORITY_STYLES[priority]}`}>
+      {PRIORITY_SHORT_LABELS[priority]}
+    </span>
+  )
 }
 
 export function JobStatusBadge({

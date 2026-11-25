@@ -194,7 +194,6 @@ export const AUDIT_ENTITIES = [
   'CraneSchedule',
   'ComplianceRule',
   'SlaPolicy',
-  'Ticket',
   'Job',
   'Report',
   'Finding',
@@ -235,7 +234,6 @@ const ENTITY_HREFS: Record<string, (id: string) => string> = {
   Crane: (id) => `/cranes/${id}`,
   Customer: (id) => `/customers/${id}`,
   Site: (id) => `/sites/${id}`,
-  Ticket: (id) => `/tickets/${id}`,
   Report: (id) => `/reports/${id}`,
   Quote: (id) => `/quotes/${id}`,
   Invoice: (id) => `/invoices/${id}`,
@@ -271,7 +269,6 @@ export async function auditEntityLabels(
     cranes,
     customers,
     sites,
-    tickets,
     reports,
     users,
     rules,
@@ -304,12 +301,6 @@ export async function auditEntityLabels(
       : [],
     present('Site')
       ? client.site.findMany({ where: { id: { in: idsFor('Site') } }, select: { id: true, name: true } })
-      : [],
-    present('Ticket')
-      ? client.ticket.findMany({
-          where: { id: { in: idsFor('Ticket') } },
-          select: { id: true, number: true },
-        })
       : [],
     present('Report')
       ? client.report.findMany({
@@ -417,7 +408,6 @@ export async function auditEntityLabels(
   for (const row of cranes) put('Crane', row.id, row.assetTag)
   for (const row of customers) put('Customer', row.id, row.legalName)
   for (const row of sites) put('Site', row.id, row.name)
-  for (const row of tickets) put('Ticket', row.id, row.number)
   // An unissued report has no number yet; its job is the only useful handle it has.
   for (const row of reports) put('Report', row.id, row.documentNumber ?? 'Draft report')
   for (const row of users) put('User', row.id, row.name)

@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react'
 import { IDLE_FORM, type FormState } from '@/server/action-result'
-import { PRIORITIES } from '@/lib/validation/tickets'
+import { PRIORITIES } from '@/lib/validation/jobs'
 import {
   CONTRACT_TYPES,
   CONTRACT_TYPE_LABELS,

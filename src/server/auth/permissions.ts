@@ -34,12 +34,6 @@ export const CAPABILITIES = [
   'crane.restrict',
   'crane.import',
 
-  // Tickets
-  'ticket.read',
-  'ticket.create',
-  'ticket.triage',
-  'ticket.assign',
-
   // Jobs
   'job.read.all',
   'job.read.own',
@@ -120,10 +114,6 @@ export const ROLE_CAPABILITIES: Record<Role, readonly CapabilityGrant[]> = {
     'crane.write',
     'crane.restrict',
     'crane.import',
-    'ticket.read',
-    'ticket.create',
-    'ticket.triage',
-    'ticket.assign',
     'job.read.all',
     'job.create',
     'job.schedule',
@@ -158,12 +148,6 @@ export const ROLE_CAPABILITIES: Record<Role, readonly CapabilityGrant[]> = {
     'certificate.read',
     'part.read',
     'stock.move',
-    'ticket.create',
-    /**
-     * Scoped to tickets they raised themselves — see `ticketReadWhere`. A technician phoning a fault
-     * in on a customer's behalf needs to see that it was received; they do not get the intake board.
-     */
-    'ticket.read',
     /** A dispatch pack reaches the phone as an in-app row; this is how they re-open it. */
     'notification.read',
   ],

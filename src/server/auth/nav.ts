@@ -25,7 +25,6 @@ export const APP_NAV: readonly NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: 'grid', capability: null, group: 'Today' },
   { href: '/inbox', label: 'Inbox', icon: 'inbox', capability: 'notification.read', group: 'Today' },
 
-  { href: '/tickets', label: 'Tickets', icon: 'tag', capability: 'ticket.read', group: 'Work' },
   { href: '/jobs', label: 'Jobs', icon: 'clipboard', capability: 'job.read.all', group: 'Work' },
   { href: '/schedule', label: 'Schedule', icon: 'calendar', capability: 'job.schedule', group: 'Work' },
   { href: '/reports', label: 'Reports', icon: 'file', capability: 'report.approve', group: 'Work' },
@@ -77,4 +76,4 @@ export function fieldNavFor(role: Role): NavItem[] {
  * and anything past four labels wraps to nothing readable at 390px. The rail at `lg` carries the
  * rest. Each one is dropped if the role cannot open it.
  */
-export const FIELD_BAR = ['/m/jobs', '/inbox', '/tickets', '/parts'] as const
+export const FIELD_BAR = ['/m/jobs', '/inbox', '/parts'] as const

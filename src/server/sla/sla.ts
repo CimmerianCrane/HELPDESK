@@ -1,7 +1,7 @@
 import type { Priority, Prisma } from '@prisma/client'
 import { db, type Tx } from '@/lib/db'
 import { companySlaSchema, companyTargetsFrom, type CompanyTarget } from '@/lib/validation/sla'
-import { PRIORITIES } from '@/lib/validation/tickets'
+import { PRIORITIES } from '@/lib/validation/jobs'
 import { parseInput } from '@/lib/validation/parse'
 import { withAudit } from '@/server/audit/audit'
 import { assertCan } from '@/server/auth/permissions'
@@ -99,38 +99,6 @@ export function slaState(window: SlaWindow, now: Date): SlaResult {
   const state: SlaState =
     remainingMs <= targetMinutes * 60_000 * AT_RISK_FRACTION ? 'at-risk' : 'on-time'
   return { dueAt, state, remainingMs, elapsedMs: -remainingMs }
-}
-
-/** The full picture a ticket or job screen shows: response and, when relevant, resolution. */
-export interface TicketSla {
-  priority: Priority
-  response: SlaResult
-  resolution: SlaResult
-  targets: SlaTargets
-}
-
-export function ticketSla(
-  ticket: {
-    priority: Priority
-    reportedAt: Date
-    respondedAt: Date | null
-    closedAt: Date | null
-  },
-  targets: SlaTargets,
-  now: Date,
-): TicketSla {
-  return {
-    priority: ticket.priority,
-    targets,
-    response: slaState(
-      { startedAt: ticket.reportedAt, targetMinutes: targets.responseMinutes, metAt: ticket.respondedAt },
-      now,
-    ),
-    resolution: slaState(
-      { startedAt: ticket.reportedAt, targetMinutes: targets.resolutionMinutes, metAt: ticket.closedAt },
-      now,
-    ),
-  }
 }
 
 /**

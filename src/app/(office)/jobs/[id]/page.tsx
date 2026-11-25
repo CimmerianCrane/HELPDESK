@@ -10,7 +10,7 @@ import {
   RescheduleJobForm,
   UnassignTechnicianForm,
 } from '@/components/office/schedule-forms'
-import { PriorityBadge } from '@/components/office/ticket-badges'
+import { PriorityBadge } from '@/components/office/job-badges'
 import { cardClass } from '@/components/office/ui'
 import {
   CreateDeliveryOrderForm,
@@ -278,14 +278,6 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                 </>
               ) : null}
             </p>
-            {job.ticket ? (
-              <p className="mt-1 text-sm text-muted">
-                Raised from{' '}
-                <Link href={`/tickets/${job.ticket.id}`} className="underline hover:text-ink">
-                  {job.ticket.number}
-                </Link>
-              </p>
-            ) : null}
           </div>
 
           <p className="text-sm text-muted">

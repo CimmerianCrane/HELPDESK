@@ -27,7 +27,7 @@ import type { AuthContext } from '@/server/auth/types'
  *
  * Reads follow the customer (`customer.read`), writes are `sla.manage`: a contract is an agreed
  * target, and the capability that has guarded targets since Phase 1 is the one that should guard
- * these. A contract is retired, never deleted, because jobs and tickets keep naming it.
+ * these. A contract is retired, never deleted, because jobs keep naming it.
  */
 
 export interface ContractSummary {
@@ -406,7 +406,7 @@ export async function updateContract(
 }
 
 /**
- * Retire, never delete: jobs and tickets raised under this contract keep naming it. A retired
+ * Retire, never delete: jobs raised under this contract keep naming it. A retired
  * contract stops being picked for new jobs (`insertJob` filters `deletedAt: null`), so its SLA rows
  * are left in place as the record of what was agreed.
  */

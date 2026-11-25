@@ -201,17 +201,7 @@ async function fanOut(
   }
 }
 
-export async function notifyDispatchersOfP1(tx: Tx, input: P1AlertInput & { ticketId: string }) {
-  await notifyDispatchers(tx, input, {
-    link: `/tickets/${input.ticketId}`,
-    logKey: 'notify.p1.ticket',
-  })
-}
-
-/**
- * A P1 job raised directly (rather than through a ticket) alerts the same people. A ticket that
- * spawns a job has already alerted them, so conversion does not send a second one.
- */
+/** A P1 job alerts every dispatcher, in-app and by email. */
 export async function notifyDispatchersOfJobP1(tx: Tx, input: P1AlertInput & { jobId: string }) {
   await notifyDispatchers(tx, input, {
     link: `/jobs/${input.jobId}`,

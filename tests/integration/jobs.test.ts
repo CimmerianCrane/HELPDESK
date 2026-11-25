@@ -3,7 +3,6 @@ import type { Role } from '@prisma/client'
 import { ForbiddenError, NotFoundError, RuleError } from '@/server/auth/errors'
 import type { AuthContext } from '@/server/auth/types'
 import {
-  convertTicketToJobs,
   createJob,
   getJob,
   listJobs,
@@ -11,7 +10,6 @@ import {
   transitionJob,
   updateJob,
 } from '@/server/jobs/jobs'
-import { createTicket, triageTicket } from '@/server/tickets/tickets'
 import { craneFixtures, inRolledBackTx, testSuffix, type Tx } from './helpers'
 
 /**
@@ -315,87 +313,6 @@ describe('moving a job', () => {
       await expect(
         transitionJob(contextFor(storekeeper), job.id, { status: 'TRIAGED' }, tx),
       ).rejects.toBeInstanceOf(ForbiddenError)
-    })
-  })
-})
-
-describe('converting a ticket', () => {
-  it('creates the jobs, links them and marks the ticket CONVERTED', async () => {
-    await inRolledBackTx(async (tx) => {
-      const dispatcher = await makeUser(tx, 'DISPATCHER')
-      const base = await craneFixtures(tx)
-      const context = contextFor(dispatcher)
-
-      const ticket = await createTicket(
-        context,
-        {
-          source: 'PHONE',
-          customerId: base.customer.id,
-          craneId: base.crane.id,
-          description: 'Brake slipping under load.',
-          priority: 'P2',
-        },
-        tx,
-      )
-      await triageTicket(context, ticket.id, { status: 'TRIAGED', priority: 'P2' }, tx)
-
-      const jobs = await convertTicketToJobs(
-        context,
-        ticket.id,
-        {
-          jobs: [
-            { jobTypeId: base.jobType.id, priority: 'P2', description: 'Replace brake lining.' },
-            { jobTypeId: base.jobType.id, priority: 'P3', description: 'Load test after repair.' },
-          ],
-        },
-        tx,
-      )
-
-      expect(jobs).toHaveLength(2)
-      for (const job of jobs) {
-        expect(job.ticket?.id).toBe(ticket.id)
-        expect(job.site?.id).toBe(base.site.id)
-        expect(job.cranes.map((crane) => crane.id)).toEqual([base.crane.id])
-        expect(job.reportedAt?.getTime()).toBe(ticket.reportedAt.getTime())
-      }
-
-      const updated = await tx.ticket.findUniqueOrThrow({
-        where: { id: ticket.id },
-        select: { status: true, closedAt: true },
-      })
-      expect(updated.status).toBe('CONVERTED')
-      expect(updated.closedAt).not.toBeNull()
-
-      await expect(
-        convertTicketToJobs(context, ticket.id, { jobs: [{ jobTypeId: base.jobType.id }] }, tx),
-      ).rejects.toBeInstanceOf(RuleError)
-    })
-  })
-
-  it('refuses a closed ticket', async () => {
-    await inRolledBackTx(async (tx) => {
-      const dispatcher = await makeUser(tx, 'DISPATCHER')
-      const base = await craneFixtures(tx)
-      const context = contextFor(dispatcher)
-
-      const ticket = await createTicket(
-        context,
-        {
-          source: 'PHONE',
-          customerId: base.customer.id,
-          craneId: base.crane.id,
-          description: 'Nothing to do after all.',
-        },
-        tx,
-      )
-      await tx.ticket.update({
-        where: { id: ticket.id },
-        data: { status: 'CLOSED', closedAt: new Date() },
-      })
-
-      await expect(
-        convertTicketToJobs(context, ticket.id, { jobs: [{ jobTypeId: base.jobType.id }] }, tx),
-      ).rejects.toBeInstanceOf(RuleError)
     })
   })
 })

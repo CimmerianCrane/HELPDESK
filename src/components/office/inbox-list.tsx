@@ -29,7 +29,7 @@ export function InboxList({ items, timeZone }: { items: InboxItem[]; timeZone: s
     return (
       <div className={`${cardClass} text-center`}>
         <p className="text-muted">
-          No alerts yet. P1 tickets, due-service reminders and dispatch notifications arrive here.
+          No alerts yet. P1 jobs, due-service reminders and dispatch notifications arrive here.
         </p>
       </div>
     )

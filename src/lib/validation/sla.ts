@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PRIORITIES } from './tickets'
+import { PRIORITIES } from './jobs'
 
 /**
  * The company-wide SLA targets (brief §4.3; Phase 4, slice 30).

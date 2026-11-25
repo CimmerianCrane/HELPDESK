@@ -111,7 +111,7 @@ wherever the demo accounts are skipped, for the same reason:
 - **Monthly-service and annual-examination schedules**, staggered from overdue to months away
 - **30 completed jobs** across the job types, 10 of them with an approved, numbered report on the
   crane's timeline
-- **2 open P1 breakdown tickets**, one untriaged and one already triaged, both past their response target
+- **Live jobs for the next few days**, one of them a dispatched P1 breakdown
 - **40 parts** in the main store with stock movements, 9 of them below reorder level
 - the two technicians, six bookable resources and seven on-call shifts from the earlier slices
 

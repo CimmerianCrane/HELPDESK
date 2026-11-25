@@ -11,7 +11,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   ADMIN: 'Everything, including users, settings and the audit log.',
-  DISPATCHER: 'Customers, cranes, tickets, scheduling and approving reports.',
+  DISPATCHER: 'Customers, cranes, jobs, scheduling and approving reports.',
   TECHNICIAN: 'Their own jobs and reports, from the mobile app.',
   STOREKEEPER: 'Parts, stock and suppliers.',
   FINANCE: 'Invoices, pricing and financial reporting.',

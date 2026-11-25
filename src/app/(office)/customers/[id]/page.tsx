@@ -11,7 +11,7 @@ import { ContractForm, RetireContractButton } from '@/components/office/contract
 import { SiteForm } from '@/components/office/site-forms'
 import { cardClass } from '@/components/office/ui'
 import { formatDate } from '@/lib/format'
-import { PRIORITIES } from '@/lib/validation/tickets'
+import { PRIORITIES } from '@/lib/validation/jobs'
 import { CONTRACT_TYPE_LABELS } from '@/lib/validation/contracts'
 import { requireAuth } from '@/server/auth/context'
 import { can } from '@/server/auth/permissions'

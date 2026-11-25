@@ -9,7 +9,7 @@ import { logger } from '@/lib/logger'
  * enough to prove the notification path works end to end without anybody's inbox and without a
  * credential. SMTP is the production implementation named in the brief; it is the real one.
  *
- * A failure to send is never allowed to fail the business operation that asked for it. A P1 ticket
+ * A failure to send is never allowed to fail the business operation that asked for it. A P1 job
  * must still be created if the mail server is down; the notification row records the failure and the
  * daily cron retries it (slice 9). So every send returns a result rather than throwing.
  */
@@ -67,7 +67,7 @@ export const consoleEmailAdapter: EmailAdapter = {
  * hard-coded. A failed send returns `ok: false` with the reason and is never thrown — the
  * notification row records it and the daily cron retries (slice 9).
  *
- * `SMTP_HOST` unset means SMTP is not configured. That is a failed send, not a crash: the ticket is
+ * `SMTP_HOST` unset means SMTP is not configured. That is a failed send, not a crash: the job is
  * still recorded, and the report stays queued for the daily retry until a relay is set.
  */
 function smtpAdapter(): EmailAdapter {
@@ -112,7 +112,7 @@ let cached: EmailAdapter | undefined
 /**
  * Resolves the configured adapter. Unknown driver names cannot occur — `env()` validates the value —
  * but the default is console rather than an exception, because a notification that cannot be sent is
- * not a reason to refuse to record the ticket.
+ * not a reason to refuse to record the job.
  */
 export function emailAdapter(): EmailAdapter {
   if (cached) return cached

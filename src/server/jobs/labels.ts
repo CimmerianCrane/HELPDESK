@@ -1,6 +1,28 @@
-import type { JobStatus, OnHoldReason } from '@prisma/client'
+import type { JobStatus, OnHoldReason, Priority } from '@prisma/client'
 
 /** How a job's state is written on screen. One place, so list, detail and history agree. */
+
+export const PRIORITY_LABELS: Record<Priority, string> = {
+  P1: 'P1 — Crane down / safety risk',
+  P2: 'P2 — Degraded operation',
+  P3: 'P3 — Routine',
+  P4: 'P4 — Planned',
+}
+
+/** The short form, for a table cell or a badge where the full label would crowd everything out. */
+export const PRIORITY_SHORT_LABELS: Record<Priority, string> = {
+  P1: 'P1',
+  P2: 'P2',
+  P3: 'P3',
+  P4: 'P4',
+}
+
+export const PRIORITY_DESCRIPTIONS: Record<Priority, string> = {
+  P1: 'The crane is down or someone is at risk. Alert dispatch now.',
+  P2: 'Operating with a limitation, or a repair that cannot wait for the next routine visit.',
+  P3: 'Normal work. Schedule it when it suits.',
+  P4: 'Planned or scheduled work. No urgency.',
+}
 
 export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
   NEW: 'New',

@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react'
 import type { Priority } from '@prisma/client'
-import { PRIORITY_DESCRIPTIONS, PRIORITY_LABELS } from '@/server/tickets/labels'
+import { PRIORITY_DESCRIPTIONS, PRIORITY_LABELS } from '@/server/jobs/labels'
 import { IDLE_FORM, type FormState } from '@/server/action-result'
 import { FieldError, FormMessage, buttonClass, inputClass, labelClass } from './ui'
 

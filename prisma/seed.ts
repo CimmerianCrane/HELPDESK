@@ -909,8 +909,8 @@ function demoAnswers(raw: unknown): Record<string, unknown> {
 }
 
 /**
- * The rest of the §13 demo estate: 8 customers, ~27 cranes, 30 closed jobs with issued reports, two
- * open P1 tickets and a parts store with a few lines below reorder.
+ * The rest of the §13 demo estate: 8 customers, ~27 cranes, 30 closed jobs with issued reports and a
+ * parts store with a few lines below reorder.
  *
  * It sits on top of `seedWork` rather than replacing it, because `seedWork` only fills an *empty*
  * database and a development database that already has a customer would otherwise never gain the
@@ -1206,60 +1206,6 @@ async function seedDemoBook(): Promise<void> {
   if (jobsAdded > 0) {
     console.log(`Demo book: ${jobsAdded} historical job(s) and ${reportsAdded} issued report(s).`)
   }
-
-  // --- two open P1 tickets ---------------------------------------------------------------------
-
-  const openTickets = [
-    {
-      assetTag: 'JPE-002',
-      minutesAgo: 40,
-      status: 'NEW' as const,
-      description:
-        'Long travel brake failed its test on JPE-002. Crane is tagged out; please attend today.',
-      triageNotes: null,
-    },
-    {
-      assetTag: 'KLH-003',
-      minutesAgo: 150,
-      status: 'TRIAGED' as const,
-      description: 'Hoist brake overheating and smelling hot on KLH-003. Operator has stopped the block.',
-      triageNotes: 'P1 confirmed. Parts team checking brake lining stock; technician to attend tonight.',
-    },
-  ]
-
-  let ticketsAdded = 0
-  for (const demo of openTickets) {
-    // Looked up by tag rather than from `cranes`: one of these is a crane `seedWork` created, so it
-    // is not in this function's own list.
-    const crane = await db.crane.findUnique({
-      where: { assetTag: demo.assetTag },
-      select: { id: true, siteId: true, customerId: true },
-    })
-    if (!crane) continue
-    const existing = await db.ticket.findFirst({
-      where: { description: demo.description },
-      select: { id: true },
-    })
-    if (existing) continue
-
-    await db.ticket.create({
-      data: {
-        number: await nextDocumentNumber(db, 'TICKET', { timeZone }),
-        source: 'PHONE',
-        customerId: crane.customerId,
-        siteId: crane.siteId,
-        craneId: crane.id,
-        description: demo.description,
-        priority: 'P1',
-        status: demo.status,
-        reportedAt: new Date(Date.now() - demo.minutesAgo * 60_000),
-        respondedAt: demo.status === 'TRIAGED' ? new Date(Date.now() - demo.minutesAgo * 30_000) : null,
-        triageNotes: demo.triageNotes,
-      },
-    })
-    ticketsAdded += 1
-  }
-  if (ticketsAdded > 0) console.log(`Demo book: ${ticketsAdded} open P1 ticket(s).`)
 
   // --- parts store -----------------------------------------------------------------------------
 

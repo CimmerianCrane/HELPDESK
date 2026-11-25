@@ -154,7 +154,7 @@ export default async function RosterPage({
       <section className={cardClass}>
         <h2 className="font-semibold text-ink">Competencies</h2>
         <p className="mt-1 text-sm text-muted">
-          Whether a gap blocks or merely warns is a setting; an expired ticket is shown either way.
+          Whether a gap blocks or merely warns is a setting; an expired competency is shown either way.
         </p>
 
         <ul className="mt-4 space-y-3">

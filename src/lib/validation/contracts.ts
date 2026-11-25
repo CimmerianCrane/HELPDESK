@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PRIORITIES } from './tickets'
+import { PRIORITIES } from './jobs'
 
 /**
  * Input rules for a customer's contracts (brief §5, §8; Phase 4, slice 29).
