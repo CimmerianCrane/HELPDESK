@@ -11,8 +11,8 @@ import type { InboxItem } from '@/server/notifications/inbox'
  * screen, because the phone copy and the office copy drift and the drift is a support call nobody can
  * reproduce).
  *
- * Only in-app rows are listed, plus any channel whose delivery failed. A sent email or SMS repeats the
- * text of an in-app row that is already here, so showing it would say the same thing twice.
+ * Only in-app rows are listed, plus any channel whose delivery failed. A sent email repeats the text
+ * of an in-app row that is already here, so showing it would say the same thing twice.
  */
 const CHANNEL_LABELS: Record<NotificationChannel, string> = {
   IN_APP: 'In app',

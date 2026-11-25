@@ -122,12 +122,12 @@ test.describe('the inbox', () => {
     await db.notification.create({
       data: {
         userId: dispatcher.id,
-        channel: 'SMS',
+        channel: 'EMAIL',
         title: TITLE,
         body: 'P1 raised.',
         sentAt: null,
         failedAt: new Date(),
-        error: 'gateway refused',
+        error: 'relay refused',
       },
     })
 
@@ -137,7 +137,7 @@ test.describe('the inbox', () => {
     await page.getByRole('link', { name: /Inbox/ }).click()
 
     await expect(page.getByText(TITLE)).toBeVisible()
-    await expect(page.getByText(/SMS failed/)).toBeVisible()
-    await expect(page.getByText(/gateway refused/)).toBeVisible()
+    await expect(page.getByText(/Email failed/)).toBeVisible()
+    await expect(page.getByText(/relay refused/)).toBeVisible()
   })
 })

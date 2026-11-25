@@ -28,12 +28,6 @@ const schema = z.object({
   SMTP_USER: z.string().min(1).optional(),
   SMTP_PASSWORD: z.string().min(1).optional(),
 
-  // SMS and WhatsApp (slice 36). Like `smtp` above, the named production drivers are declared and
-  // not yet implemented: naming one falls back to console with a warning rather than refusing to
-  // send the alert.
-  SMS_DRIVER: z.enum(['console', 'twilio']).default('console'),
-  WHATSAPP_DRIVER: z.enum(['console', 'meta']).default('console'),
-
   // Web Push (slice 43). All three are optional, and push is off until all are set — the same
   // "naming a driver never breaks the app" rule as EMAIL_DRIVER. `NEXT_PUBLIC_` because the browser
   // needs the public half to subscribe; the private half never leaves the server.

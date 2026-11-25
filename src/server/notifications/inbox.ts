@@ -20,8 +20,8 @@ import type { AuthContext } from '@/server/auth/types'
  */
 
 /**
- * What the inbox shows: an in-app row, or any channel whose delivery failed. A sent email or SMS
- * repeats the text of an in-app row already on the screen. Shared by the list and its count so the
+ * What the inbox shows: an in-app row, or any channel whose delivery failed. A sent email repeats the
+ * text of an in-app row already on the screen. Shared by the list and its count so the
  * badge and the rows cannot disagree.
  */
 const VISIBLE: Prisma.NotificationWhereInput = {
