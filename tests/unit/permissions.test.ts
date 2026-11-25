@@ -4,7 +4,6 @@ import {
   CAPABILITIES,
   ROLE_CAPABILITIES,
   can,
-  capabilitiesFor,
   type Capability,
 } from '@/server/auth/permissions'
 
@@ -149,7 +148,7 @@ describe('the permission map', () => {
 
   it('gives every role something to do', () => {
     for (const role of ROLES) {
-      expect(capabilitiesFor(role).length, `${role} holds nothing`).toBeGreaterThan(0)
+      expect(ROLE_CAPABILITIES[role].length, `${role} holds nothing`).toBeGreaterThan(0)
     }
   })
 })

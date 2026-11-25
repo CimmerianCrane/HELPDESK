@@ -181,10 +181,6 @@ export const ROLE_CAPABILITIES: Record<Role, readonly CapabilityGrant[]> = {
   ],
 }
 
-export function capabilitiesFor(role: Role): readonly CapabilityGrant[] {
-  return ROLE_CAPABILITIES[role]
-}
-
 /**
  * Does this role hold this capability? Capability-level only — it says nothing about *which rows*
  * the role may see. A technician holds `job.read.own`, but which jobs are theirs is decided by the

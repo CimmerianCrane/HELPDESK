@@ -17,17 +17,29 @@ Cloudflare Workers port — is scrapped. `main` carries `496b2d5`'s tree; `featu
 is deleted. **Production still serves the 22 Nov build until the next deploy from `main` rolls it
 back — that is intended.**
 
-**Uncommitted work on `fix/smtp-email`:** the jobs and dispatch simplification (25 Nov 2026). It is
-built and verified but not committed — commit it, then the owner's visual pass. What it does: `/jobs`
-drops the inline calendar and hides six filters behind "More filters" (query string unchanged, so
-saved filters and CSV export still work); job detail leads with a **What happens next** card
-(`planVisit` triages a NEW job and schedules it in one transaction); paperwork is a collapsed block
-per kind; the audit panel left the job and crane pages (`/admin/audit` remains the viewer). No schema
-change, no migration. Gate: `npm run verify` (536 unit), `npm run test:integration` (423), `npm run build`.
+**On `feature/feature-removal` (26 Nov 2026), not yet promoted.** It sits on `docs/cleanup`, which is
+`fix/smtp-email` plus the docs cleanup, with the Harbour Blue restyle committed. This branch removes
+four features and four redundant surfaces; each is its own commit, so any one reverts on its own:
 
-The Harbour Blue restyle (25 Nov 2026) replaced Hi-Vis Industrial app-wide and is in the tree —
-palette and rules in `docs/UI-REVIEW.md`. The dashboard is only a day board; the exception figures
-live on `/jobs`, `/schedules` and `/certificates`.
+- **Tickets** — the intake board, triage and ticket → job conversion. The office raises work at
+  `/jobs/new` and `planVisit` schedules it. The technician's phone keeps My jobs, Inbox and Parts.
+- **Profitability** — `/reports/profitability` only. `/reports/utilisation` is unchanged.
+- **Compliance admin** — the rules screen and its writes. `ComplianceRule` rows are seeded
+  configuration; the crane page's rule picker and schedule adoption still read them.
+- **Service levels** — `/admin/sla`, SLA deadlines, badges, filters, CSV columns and contract
+  overrides. Contracts keep their term, covered cranes and renewal date.
+- **Redundancies** — six capabilities no code checked, the unbuilt SMS/WhatsApp channel, the Xero
+  invoice push, and stale files (`document-service/`, `docs/familiarisation.html`, `docs/assets/`,
+  `/admin/system`).
+
+**No schema change and no migration.** `Ticket`, `SlaPolicy`, `ComplianceRule`,
+`CraneSchedule.ruleId`, `Job.ticketId`, `Job.slaResponseDue` / `slaResolveDue`,
+`Contract.slaOverrides`, `Invoice.externalRef` / `externalPushedAt` and `File.ticketId` all stay;
+existing rows are untouched and nothing new writes the removed columns.
+
+The Harbour Blue restyle (25 Nov 2026) replaced Hi-Vis Industrial app-wide — palette and rules in
+`docs/UI-REVIEW.md`. The dashboard is only a day board; the exception figures live on `/jobs`,
+`/schedules` and `/certificates`.
 
 ## What is left
 

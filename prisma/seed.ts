@@ -1123,8 +1123,6 @@ async function seedDemoBook(): Promise<void> {
           respondedAt: start,
           scheduledStart: start,
           scheduledEnd: end,
-          slaResponseDue: start,
-          slaResolveDue: finished,
           completedAt: finished,
           reviewedAt: finished,
           closedAt: status === 'CLOSED' ? finished : null,

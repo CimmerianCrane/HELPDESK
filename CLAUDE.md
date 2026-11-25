@@ -94,7 +94,7 @@ cimmerian-crane/
                 offline/ the /offline fallback, sw.ts, api/ route handlers
   src/server/    one folder per domain — auth, users, jobs, schedule(s), reports, inventory,
                 compliance, certificates, calibrations, documents, contracts, notifications,
-                audit, dashboard, sla, reminders, tech, storage, email, notify
+                audit, dashboard, reminders, tech, storage, email, notify
   src/lib/       db.ts, templates/, validation/ (Zod, shared by forms/actions/API), utils.ts
   src/components/ ui/ shadcn primitives, office/, tech/, shell/
   src/offline/   Dexie schema, sync queue, conflict log (client only)
