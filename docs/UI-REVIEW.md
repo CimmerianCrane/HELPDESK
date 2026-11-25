@@ -22,8 +22,8 @@ Palette (`globals.css` `@theme`):
 **The idea: status is a word first and a colour second.** Lifecycle states are quiet; rust is spent
 only on something late, stopped or at risk. The hazard band is replaced by a 3px signal rule across
 the top of every shell. The dashboard is only the day board — today's jobs grouped by site, with the
-crew and a derived travel state. P1s, SLA breaches, late visits, invoicing and the next 30 days live
-on `/jobs`, `/schedules` and `/certificates`, which own that data.
+crew and a derived travel state. P1s, late visits, invoicing and the next 30 days live on `/jobs`,
+`/schedules` and `/certificates`, which own that data.
 
 Type: IBM Plex Sans for the UI and headings, IBM Plex Mono for job numbers and crane IDs. The
 Cimmerian mark (`public/cimmerian-mark.png`, `public/icons/*`) stays in the shell, login and app

@@ -309,7 +309,7 @@ Then:
 
 1. `npm run db:deploy` from your machine once, to apply migrations to the production database. The
    build does not migrate; keep it that way, so a deploy cannot half-apply a schema change.
-2. `npm run seed` against the same database, for the settings, job types, templates and SLA policies.
+2. `npm run seed` against the same database, for the settings, job types and templates.
    It skips the demo accounts and demo book wherever the database is not on this machine — that is
    the guard working, not a failure.
 3. `npm run admin:create` — there is no other way in. `/admin/users` needs an admin to sign in first,

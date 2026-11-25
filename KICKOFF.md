@@ -45,7 +45,7 @@ Nothing in the app is waiting on code. What remains is operational, plus a short
    Dock Leveler and Cargo Hoist need new `CraneType` values first.
 6. **Polish, no owner decision needed** — an "ended" view on `/schedules` (archived schedules are
    currently only in the audit log); a browser test for `/parts/reorder` and `/suppliers` (the
-   integration suites prove them); a state filter on the compliance rules table.
+   integration suites prove them).
 
 **Before the first deploy:** `AUTH_SECRET`, `CRON_SECRET` and a non-localhost `APP_BASE_URL` must be
 set in Vercel or the app refuses to start. Generate a secret with
