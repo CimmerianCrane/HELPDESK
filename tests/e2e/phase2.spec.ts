@@ -12,7 +12,7 @@ import { expect, test, type Page } from './fixtures'
  *   the reminder → the report's finding becomes a follow-up job with a quote the customer accepts →
  *   the reviewed job is invoiced, paid, and the two accounting files download.
  *
- * The first leg is the carry-over from `docs/PLAN.md` §7.5: a Playwright path for `/admin/compliance`.
+ * The first leg is the carry-over from the Phase 2 table: a Playwright path for `/admin/compliance`.
  * It sits at the front because the rule is what the schedule below is based on — the acceptance path
  * starts with the office configuring a rule, not with seed rows.
  *

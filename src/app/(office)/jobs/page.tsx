@@ -21,7 +21,7 @@ import { deleteJobFilterAction, saveJobFilterAction } from './filter-actions'
 export const metadata: Metadata = { title: 'Jobs — Cimmerian Crane Services' }
 export const dynamic = 'force-dynamic'
 
-/** How many rows a page shows. At the scale in ASSUMPTIONS 5 this is most of an ordinary month. */
+/** How many rows a page shows. At the assumed scale (~500 cranes) this is most of an ordinary month. */
 const PAGE_SIZE = 50
 
 /**
