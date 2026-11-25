@@ -67,7 +67,6 @@ describe('the permission map', () => {
   it('does not let a technician approve their own work', () => {
     expect(can('TECHNICIAN', 'report.approve')).toBe(false)
     expect(can('TECHNICIAN', 'report.amend')).toBe(false)
-    expect(can('TECHNICIAN', 'job.approve')).toBe(false)
     expect(can('TECHNICIAN', 'job.bump')).toBe(false)
   })
 
@@ -79,7 +78,7 @@ describe('the permission map', () => {
   })
 
   it('keeps administration away from every non-admin role', () => {
-    for (const capability of ['user.manage', 'settings.manage', 'audit.read'] as Capability[]) {
+    for (const capability of ['user.manage', 'audit.read'] as Capability[]) {
       for (const role of ROLES.filter((r) => r !== 'ADMIN')) {
         expect(can(role, capability), `${role} should not hold ${capability}`).toBe(false)
       }
@@ -90,10 +89,8 @@ describe('the permission map', () => {
     expect(can('DISPATCHER', 'job.read.all')).toBe(true)
     expect(can('DISPATCHER', 'job.schedule')).toBe(true)
     expect(can('DISPATCHER', 'user.manage')).toBe(false)
-    expect(can('DISPATCHER', 'settings.manage')).toBe(false)
     expect(can('DISPATCHER', 'audit.read')).toBe(false)
     expect(can('DISPATCHER', 'invoice.write')).toBe(false)
-    expect(can('DISPATCHER', 'pricing.approve')).toBe(false)
     expect(can('DISPATCHER', 'stocktake.approve')).toBe(false)
   })
 
@@ -142,7 +139,6 @@ describe('the permission map', () => {
 
   it('keeps finance read-mostly', () => {
     expect(can('FINANCE', 'invoice.write')).toBe(true)
-    expect(can('FINANCE', 'pricing.approve')).toBe(true)
     expect(can('FINANCE', 'report.financial')).toBe(true)
     expect(can('FINANCE', 'job.create')).toBe(false)
     expect(can('FINANCE', 'job.schedule')).toBe(false)

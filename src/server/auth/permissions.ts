@@ -13,7 +13,6 @@ import { ForbiddenError } from './errors'
 export const CAPABILITIES = [
   // Administration
   'user.manage',
-  'settings.manage',
   'audit.read',
   /** Reading and marking read the notifications addressed to you (slice 38). Every role holds it. */
   'notification.read',
@@ -43,8 +42,6 @@ export const CAPABILITIES = [
   'job.transition',
   /** Sending a scheduled job's details to the technicians on it, and moving it to DISPATCHED. */
   'job.dispatch',
-  'job.complete',
-  'job.approve',
   /** Displacing a scheduled job to make room for a P1. Always audited, always reasoned. */
   'job.bump',
 
@@ -57,7 +54,6 @@ export const CAPABILITIES = [
   // Reports and findings
   'report.read.all',
   'report.read.own',
-  'report.draft',
   'report.submit',
   'report.approve',
   'report.amend',
@@ -86,8 +82,6 @@ export const CAPABILITIES = [
   'quote.write',
   'invoice.read',
   'invoice.write',
-  'pricing.approve',
-  'writeoff.approve',
   'report.financial',
   'dashboard.office',
 ] as const
@@ -139,7 +133,6 @@ export const ROLE_CAPABILITIES: Record<Role, readonly CapabilityGrant[]> = {
   TECHNICIAN: [
     'job.read.own',
     'report.read.own',
-    'report.draft',
     'report.submit',
     'finding.write',
     'crane.read',
@@ -180,8 +173,6 @@ export const ROLE_CAPABILITIES: Record<Role, readonly CapabilityGrant[]> = {
     'quote.read',
     'invoice.read',
     'invoice.write',
-    'pricing.approve',
-    'writeoff.approve',
     'report.financial',
     'dashboard.office',
     /** Finance reads the book for the value of what it holds; the store maintains it. */
