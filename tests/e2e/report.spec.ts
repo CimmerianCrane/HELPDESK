@@ -89,7 +89,8 @@ test('a report filled in offline is submitted once when the signal returns', asy
 
   await signIn(page)
   await page.goto(`/m/jobs/${jobId}`)
-  await page.getByRole('link', { name: 'Fill report' }).first().click()
+  // By href rather than label: the one outstanding crane's button is hoisted to the sheet header.
+  await page.locator('a[href*="/report?crane="]').first().click()
 
   // The heaviest cold route in the suite: Next compiles it on first request and the page then reads
   // a job from a database in another region. Measured at 43s on a first visit, so it gets its own

@@ -116,6 +116,50 @@ export const moveCardSchema = z.object({
 })
 
 /**
+ * Planning a whole visit in one step: the dates and the technician, plus the triage a brand-new job
+ * needs before either is legal. Composed of `rescheduleSchema` and `assignTechnicianSchema` rather
+ * than restated, so the rules a one-click plan enforces are exactly the ones the two separate forms
+ * enforce.
+ */
+export const planVisitSchema = z
+  .object({
+    scheduledStart: wallClock('Say when the visit starts.'),
+    scheduledEnd: wallClock('Say when the visit ends.'),
+    technicianId: requiredText(40, 'Choose a technician.'),
+    /** Confirms a date clash on the reschedule half — the same checkbox `RescheduleJobForm` has. */
+    confirm: z
+      .union([z.literal('on'), z.literal('true'), z.boolean()])
+      .optional()
+      .transform((value) => value === true || value === 'on' || value === 'true'),
+    /** Confirms an assignment warning (double-booking, leave). Competency is never overridable. */
+    override: z
+      .union([z.literal('on'), z.literal('true'), z.boolean()])
+      .optional()
+      .transform((value) => value === true || value === 'on' || value === 'true'),
+    overrideReason: optionalText(500),
+    isLead: z
+      .union([z.literal('on'), z.literal('true'), z.boolean()])
+      .optional()
+      .transform((value) => value === true || value === 'on' || value === 'true'),
+  })
+  .superRefine((input, ctx) => {
+    if (!endsAfter(input.scheduledStart, input.scheduledEnd)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['scheduledEnd'],
+        message: 'The visit has to end after it starts.',
+      })
+    }
+    if (input.override && !input.overrideReason) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['overrideReason'],
+        message: 'Say why the warning is being overridden.',
+      })
+    }
+  })
+
+/**
  * Moving a visit. There is no required duration: a job's `scheduledEnd` is what the technician was
  * told, so shortening a visit is a legitimate reschedule and not a special case.
  */
@@ -243,6 +287,7 @@ export const routeFilterSchema = z.object({
 })
 
 export type BoardFilter = z.infer<typeof boardFilterSchema>
+export type PlanVisitInput = z.infer<typeof planVisitSchema>
 export type RouteFilter = z.infer<typeof routeFilterSchema>
 export type RescheduleInput = z.infer<typeof rescheduleSchema>
 export type BumpInput = z.infer<typeof bumpSchema>

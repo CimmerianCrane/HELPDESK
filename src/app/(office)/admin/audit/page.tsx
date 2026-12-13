@@ -86,7 +86,7 @@ export default async function AuditPage({
             id="entity"
             name="entity"
             defaultValue={params.entity ?? ''}
-            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           >
             <option value="">Everything</option>
             {AUDIT_ENTITIES.map((entity) => (
@@ -106,7 +106,7 @@ export default async function AuditPage({
             name="entityId"
             defaultValue={params.entityId ?? ''}
             placeholder="The row's id"
-            className="mt-1 block w-64 rounded-md border border-line bg-field px-3 py-2 font-mono text-xs text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block w-64 rounded-md border border-line bg-field px-3 py-2 font-mono text-xs text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           />
         </div>
 
@@ -119,7 +119,7 @@ export default async function AuditPage({
             name="from"
             type="date"
             defaultValue={params.from ?? ''}
-            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           />
         </div>
 
@@ -132,7 +132,7 @@ export default async function AuditPage({
             name="to"
             type="date"
             defaultValue={params.to ?? ''}
-            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           />
         </div>
 

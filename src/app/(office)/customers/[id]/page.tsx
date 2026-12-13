@@ -11,14 +11,12 @@ import { ContractForm, RetireContractButton } from '@/components/office/contract
 import { SiteForm } from '@/components/office/site-forms'
 import { cardClass } from '@/components/office/ui'
 import { formatDate } from '@/lib/format'
-import { PRIORITIES } from '@/lib/validation/tickets'
 import { CONTRACT_TYPE_LABELS } from '@/lib/validation/contracts'
 import { requireAuth } from '@/server/auth/context'
 import { can } from '@/server/auth/permissions'
 import {
   contractCraneOptions,
   listCustomerContracts,
-  type ContractSummary,
 } from '@/server/contracts/contracts'
 import { getCustomer, listCustomerSites, type CustomerDetail } from '@/server/customers/customers'
 import {
@@ -59,15 +57,6 @@ export async function generateMetadata({
   }
 }
 
-/** "P1 30 / 240 min · P2 120 / 480 min", or the company-wide fallback when nothing is agreed. */
-function contractTargetsLabel(contract: ContractSummary): string {
-  const rows = PRIORITIES.flatMap((priority) => {
-    const target = contract.targets[priority]
-    return target ? [`${priority} ${target.responseMinutes} / ${target.resolutionMinutes} min`] : []
-  })
-  return rows.length === 0 ? 'Company-wide SLA targets' : rows.join(' · ')
-}
-
 function addressLines(customer: CustomerDetail): string[] {
   const address = customer.billingAddress
   if (!address) return []
@@ -105,7 +94,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
   const mayWrite = can(context.role, 'customer.write')
   const maySiteWrite = can(context.role, 'site.write')
-  const mayContractWrite = can(context.role, 'sla.manage')
+  const mayContractWrite = can(context.role, 'customer.write')
 
   const [sites, settings, contracts, contractCranes] = await Promise.all([
     listCustomerSites(context, id),
@@ -361,14 +350,14 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-semibold text-ink">Contracts</h2>
           <p className="text-sm text-muted">
-            A contract&apos;s response and resolution targets override the company-wide ones on every
-            job raised under it.
+            The agreed term and what it covers. Renewals inside 90 days are flagged on this page and
+            on the customer list.
           </p>
         </div>
 
         {contracts.length === 0 ? (
           <p className="mt-4 text-sm text-muted">
-            No contract recorded. Jobs on this customer use the company-wide SLA targets.
+            No contract recorded.
           </p>
         ) : (
           <ul className="mt-4 divide-y divide-rule">
@@ -408,9 +397,6 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                       {contract.coveredCranes.length === 0
                         ? 'Covers the whole account'
                         : `Covers ${contract.coveredCranes.map((crane) => crane.assetTag).join(', ')}`}
-                    </p>
-                    <p className="mt-1 text-sm text-muted">
-                      {contractTargetsLabel(contract)}
                     </p>
                     {contract.scopeNotes ? (
                       <p className="mt-1 whitespace-pre-wrap text-sm text-muted">

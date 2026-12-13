@@ -127,14 +127,14 @@ export function QrScanner({
           aria-label="Camera view"
         />
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="h-1/2 w-2/3 rounded-xl border-2 border-hivis" />
+          <div className="h-1/2 w-2/3 rounded-xl border-2 border-signal-bright" />
         </div>
       </div>
 
       <p className="mt-3 text-sm text-white">
         Point the camera at the label on the crane.
       </p>
-      {error ? <p className="mt-1 text-sm font-medium text-hivis">{error}</p> : null}
+      {error ? <p className="mt-1 text-sm font-medium text-signal-bright">{error}</p> : null}
 
       <form
         className="mt-3 flex gap-2"
@@ -154,7 +154,7 @@ export function QrScanner({
         />
         <button
           type="submit"
-          className="rounded-lg bg-hivis px-3 py-2 font-medium text-ink disabled:opacity-60"
+          className="min-h-11 rounded-lg bg-signal px-3 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
           disabled={!manual.trim()}
         >
           Use
@@ -167,7 +167,7 @@ export function QrScanner({
           stop()
           onCancel()
         }}
-        className="mt-3 w-full rounded-xl border border-white/40 px-4 py-3 text-lg font-semibold text-white"
+        className="mt-3 min-h-11 w-full rounded-xl border border-white/40 px-4 py-3 text-lg font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
         Cancel
       </button>

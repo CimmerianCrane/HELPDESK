@@ -33,8 +33,8 @@ export function GET() {
       display: 'standalone',
       orientation: 'any',
       // The real shell colours from globals.css — a launch screen in the wrong shade flashes white.
-      background_color: '#f5f6f7',
-      theme_color: '#1f2328',
+      background_color: '#f3f6f9',
+      theme_color: '#0f2233',
       lang: 'en-SG',
       categories: ['business', 'productivity'],
       prefer_related_applications: false,

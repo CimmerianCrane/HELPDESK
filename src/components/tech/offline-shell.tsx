@@ -58,7 +58,7 @@ export function OfflineShell() {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="mt-3 rounded-md border border-warn/40 bg-field px-3 py-1.5 text-sm font-medium text-warn active:bg-warn/10"
+          className="mt-3 min-h-11 rounded-md border border-warn/40 bg-field px-3 py-1.5 text-sm font-medium text-warn active:bg-warn/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           Try again
         </button>

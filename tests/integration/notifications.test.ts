@@ -49,7 +49,7 @@ async function makeNotification(tx: Tx, userId: string, overrides: { title?: str
       channel: 'IN_APP',
       title: overrides.title ?? `P1 raised ${testSuffix()}`,
       body: 'A P1 was raised.',
-      link: '/tickets/example',
+      link: '/jobs/example',
       sentAt: new Date(),
     },
   })

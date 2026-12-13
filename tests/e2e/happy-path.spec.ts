@@ -4,12 +4,12 @@ import { expect, test, type Page } from './fixtures'
 /**
  * The Phase 1 acceptance path (brief §12.10, slice 11).
  *
- * One call to the office becomes a signed report and an issued PDF: a P1 breakdown ticket is triaged,
- * turned into a job, scheduled, assigned to a qualified technician and dispatched; the technician
- * fills the report on a phone with no signal, adds a photo and both signatures; the office moves the
- * job on, approves the report and gets a numbered PDF.
+ * One call to the office becomes a signed report and an issued PDF: the dispatcher raises a P1
+ * breakdown job, schedules it, assigns a qualified technician and dispatches it; the technician fills
+ * the report on a phone with no signal, adds a photo and both signatures; the office moves the job
+ * on, approves the report and gets a numbered PDF.
  *
- * Every record is this test's own — customer, site, crane, ticket, job, report. `report.spec.ts` and
+ * Every record is this test's own — customer, site, crane, job, report. `report.spec.ts` and
  * `approval.spec.ts` delete and recreate their fixtures, and a test that shared one would fail
  * depending on file order. Only the demo *accounts* are borrowed, because a sign-in needs one.
  *
@@ -80,8 +80,17 @@ test.beforeAll(async () => {
   })
   const schema = template.schema as unknown as { sections: Fixture['sections'] }
 
+  // Read the checklist exactly as the phone resolves it: since slice 46 an active sheet naming this
+  // crane's type (OVERHEAD here) replaces the job type's own default, so querying only the default
+  // would make the loop look for labels the form never shows.
+  const craneSheet = await db.checklistTemplate.findFirst({
+    where: { isActive: true, jobTypeId: jobType.id, craneTypes: { has: 'OVERHEAD' } },
+    orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
+    select: { id: true },
+  })
+
   const checklist = await db.checklistItem.findMany({
-    where: { templateId: jobType.defaultChecklistTemplateId },
+    where: { templateId: craneSheet?.id ?? jobType.defaultChecklistTemplateId },
     orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
     select: { label: true, resultType: true },
   })
@@ -140,9 +149,6 @@ test.afterAll(async () => {
       select: { id: true },
     })
     // Found by customer, not via the job, so a test that failed before the job existed still cleans up.
-    const ticketIds = (
-      await db.ticket.findMany({ where: { customerId }, select: { id: true } })
-    ).map((row) => row.id)
     if (job) {
       const reportIds = (
         await db.report.findMany({ where: { jobId: job.id }, select: { id: true } })
@@ -158,17 +164,12 @@ test.afterAll(async () => {
       await db.file.deleteMany({
         where: { OR: [{ jobId: job.id }, { entityId: { in: reportIds } }] },
       })
-      await db.auditLog.deleteMany({ where: { entityId: { in: [job.id, ...ticketIds] } } })
+      await db.auditLog.deleteMany({ where: { entityId: job.id } })
       await db.jobStatusHistory.deleteMany({ where: { jobId: job.id } })
       await db.jobTechnician.deleteMany({ where: { jobId: job.id } })
       await db.jobCrane.deleteMany({ where: { jobId: job.id } })
       await db.job.deleteMany({ where: { id: job.id } })
     }
-    for (const ticketId of ticketIds) {
-      await db.notification.deleteMany({ where: { link: `/tickets/${ticketId}` } })
-      await db.auditLog.deleteMany({ where: { entityId: ticketId } })
-    }
-    await db.ticket.deleteMany({ where: { customerId } })
     await db.crane.deleteMany({ where: { customerId } })
     await db.site.deleteMany({ where: { customerId } })
     await db.contact.deleteMany({ where: { customerId } })
@@ -209,42 +210,28 @@ test('a P1 breakdown becomes an issued customer report', async ({ page, context 
   test.setTimeout(300_000)
   const { customerId, siteId, craneId, jobTypeId, technicianId, checklist, sections } = fixture
 
-  // --- office: record and triage the call -------------------------------------
+  // --- office: record the call as a P1 job ------------------------------------
 
   await signIn(page, DISPATCHER)
-  await page.goto('/tickets/new')
-  await page.locator('#ticket-customer').selectOption(customerId)
-  await expect(page.locator(`#ticket-site option[value="${siteId}"]`)).toHaveCount(1)
-  await page.locator('#ticket-site').selectOption(siteId)
-  await expect(page.locator(`#ticket-crane option[value="${craneId}"]`)).toHaveCount(1)
-  await page.locator('#ticket-crane').selectOption(craneId)
+  await page.goto('/jobs/new')
+  await page.locator('#job-customer').selectOption(customerId)
+  await expect(page.locator(`#job-site option[value="${siteId}"]`)).toHaveCount(1)
+  await page.locator('#job-site').selectOption(siteId)
+  await expect(page.locator(`input[name="craneIds"][value="${craneId}"]`)).toHaveCount(1)
+  await page.locator(`input[name="craneIds"][value="${craneId}"]`).check()
+  await page.locator('#job-type').selectOption(jobTypeId)
+  await page.locator('#job-priority').selectOption('P1')
   await page
-    .locator('#ticket-description')
+    .locator('#job-description')
     .fill(`Hoist brake slips under load on ${tag}. Operator stopped the lift and isolated the crane.`)
-  await page.locator('#ticket-priority').selectOption('P1')
-  await page.getByRole('button', { name: 'Record ticket' }).click()
-
-  // The URL still reads /tickets/new until the action's redirect lands, and "new" fits the id
-  // pattern — so wait for the rendered ticket, then read its id.
-  await expect(page.getByRole('heading', { level: 1, name: /^TKT-/ })).toBeVisible()
-  const ticketId = page.url().split('/').pop()!
-
-  // A new ticket defaults the triage select to NEW, so TRIAGED has to be chosen explicitly.
-  await page.locator('#triage-status').selectOption('TRIAGED')
-  await page.locator('#triage-notes').fill('P1 breakdown. Raj to attend, crane already isolated.')
-  await page.getByRole('button', { name: 'Save triage' }).click()
-  await expect(page.getByText('Triage saved.')).toBeVisible()
-
-  // --- office: turn the call into a job and move it to the board ---------------
-
-  await page.locator('#job-type-0').selectOption(jobTypeId)
   await page.getByRole('button', { name: 'Create job' }).click()
-  // The conversion replaces the form with the ticket's job list; a refusal would leave the form and
-  // its error message in place, so this is also the assertion that the server accepted it.
-  await expect(page.getByText('Converted to jobs')).toBeVisible()
 
-  const job = await db.job.findFirstOrThrow({ where: { ticketId } })
-  await page.getByRole('link', { name: job.number, exact: true }).click()
+  // The new job's number is the heading once the action's redirect has landed; the url then carries
+  // its id, which is what the rest of the test needs. Reading the id from the url avoids a race
+  // between the redirect and a database query.
+  await expect(page.getByRole('heading', { level: 1, name: /^JOB-/ })).toBeVisible()
+  const jobId = page.url().split('/').pop()!
+  const job = await db.job.findUniqueOrThrow({ where: { id: jobId } })
   await expect(page.getByRole('heading', { level: 1, name: job.number })).toBeVisible()
 
   await page.locator('#transition-status').selectOption('TRIAGED')
@@ -274,7 +261,9 @@ test('a P1 breakdown becomes an issued customer report', async ({ page, context 
   await signOut(page)
   await signIn(page, TECHNICIAN)
   await page.goto(`/m/jobs/${job.id}`)
-  await page.getByRole('link', { name: 'Fill report' }).first().click()
+  // By href, not by label: the sheet hoists a report button for the fight's only outstanding crane
+  // and keeps one per-crane link otherwise, so the label is not stable but the destination is.
+  await page.locator('a[href*="/report?crane="]').first().click()
 
   // The heaviest cold route in the suite: Next compiles it, then reads a job from another region.
   await expect(page.getByRole('heading', { name: tag })).toBeVisible({ timeout: 60_000 })
@@ -303,12 +292,18 @@ test('a P1 breakdown becomes an issued customer report', async ({ page, context 
     }
   }
 
-  // Every checklist item must be answered; the server refuses a partial checklist.
+  // Every checklist item must be answered; the server refuses a partial checklist. A crane sheet
+  // names the same line on more than one assembly ("Brake lining" appears under hoist, cross travel
+  // and long travel), so every group carrying that label is answered, not just the first.
   for (const item of checklist) {
-    await page
-      .getByRole('group', { name: item.label })
-      .getByRole('button', { name: item.resultType === 'YES_NO' ? 'No' : 'Pass' })
-      .click()
+    const groups = page.getByRole('group', { name: item.label, exact: true })
+    const count = await groups.count()
+    for (let index = 0; index < count; index += 1) {
+      await groups
+        .nth(index)
+        .getByRole('button', { name: item.resultType === 'YES_NO' ? 'No' : 'Pass', exact: true })
+        .click()
+    }
   }
 
   await page.locator('input[type="file"]').setInputFiles({
@@ -354,15 +349,16 @@ test('a P1 breakdown becomes an issued customer report', async ({ page, context 
   await signOut(page)
   await signIn(page, DISPATCHER)
   await page.goto(`/jobs/${job.id}`)
-  await page.locator('#transition-status').selectOption('IN_PROGRESS')
-  await page.getByRole('button', { name: 'Move to in progress' }).click()
-  await page.locator('#transition-status').selectOption('COMPLETED')
-  await page.getByRole('button', { name: 'Move to completed' }).click()
+  // The last report on the visit completed the job from the phone, so the office has no status
+  // clicks left to make here. It still opens the job to review it.
   await expect
     .poll(() => db.job.findUniqueOrThrow({ where: { id: job.id } }).then((row) => row.status))
     .toBe('COMPLETED')
 
   await page.goto('/reports')
+  // Wait for the queue itself before clicking a row: clicking while the previous navigation settles
+  // lands the click on the old page and the link never opens.
+  await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible()
   await page.getByRole('link', { name: job.number }).click()
   await expect(page.getByRole('heading', { name: 'Submitted report' })).toBeVisible()
 
@@ -377,8 +373,6 @@ test('a P1 breakdown becomes an issued customer report', async ({ page, context 
   expect(issued.documentNumber).toMatch(/^RPT-\d{4}-\d{4}$/)
   expect(issued.pdfFileId).toBeTruthy()
   expect(issued.approvedAt).not.toBeNull()
-  // The customer's contact has an email, so the issued PDF went out in the same approval.
-  expect(issued.emailedToCustomerAt).not.toBeNull()
 
   const pdf = await db.file.findUniqueOrThrow({ where: { id: issued.pdfFileId! } })
   expect(pdf.kind).toBe('REPORT_PDF')

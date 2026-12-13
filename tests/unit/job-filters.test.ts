@@ -15,17 +15,14 @@ describe('the job filter schema', () => {
       priority: '',
       customerId: '',
       jobTypeId: '',
-      ticketId: '',
       technicianId: '',
       from: '',
       to: '',
-      sla: '',
       sort: '',
     })
 
     expect(parsed.status).toBeNull()
     expect(parsed.priority).toBeNull()
-    expect(parsed.sla).toBeNull()
     expect(parsed.sort).toBeNull()
     expect(parsed.q).toBe('')
   })
@@ -37,17 +34,14 @@ describe('the job filter schema', () => {
       technicianId: 'tech-1',
       from: '2026-03-01',
       to: '2026-03-31',
-      sla: 'breached',
       sort: 'scheduled',
     })
 
     expect(parsed.status).toBe('ON_HOLD')
-    expect(parsed.sla).toBe('breached')
     expect(parsed.sort).toBe('scheduled')
   })
 
   it('refuses a value that is not on the menu rather than silently ignoring it', () => {
-    expect(() => jobFilterSchema.parse({ sla: 'maybe' })).toThrow()
     expect(() => jobFilterSchema.parse({ sort: 'alphabetical' })).toThrow()
     expect(() => jobFilterSchema.parse({ status: 'DONE' })).toThrow()
   })
@@ -60,11 +54,9 @@ describe('the job filter schema', () => {
       priority: null,
       customerId: '',
       jobTypeId: '',
-      ticketId: '',
       technicianId: '',
       from: '',
       to: '',
-      sla: null,
       sort: null,
     })
   })

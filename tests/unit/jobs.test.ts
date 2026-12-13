@@ -13,7 +13,6 @@ import {
 } from '@/server/jobs/status'
 import { JOB_STATUS_LABELS, ON_HOLD_REASON_LABELS } from '@/server/jobs/labels'
 import {
-  convertTicketSchema,
   createJobSchema,
   jobFilterSchema,
   transitionJobSchema,
@@ -194,14 +193,5 @@ describe('job input', () => {
     const parsed = jobFilterSchema.parse({ status: '', priority: '', q: '' })
     expect(parsed.status).toBeNull()
     expect(parsed.priority).toBeNull()
-  })
-
-  it('needs at least one job to convert a ticket', () => {
-    expect(convertTicketSchema.safeParse({ jobs: [] }).success).toBe(false)
-    expect(
-      convertTicketSchema.safeParse({
-        jobs: [{ jobTypeId: 'type-1', priority: 'P2', description: '' }],
-      }).success,
-    ).toBe(true)
   })
 })

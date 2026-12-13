@@ -91,7 +91,7 @@ export function InstallPrompt() {
                   if (outcome === 'dismissed') dismiss()
                 })
             }
-            className="rounded-md bg-hivis px-3 py-2 font-medium text-ink active:bg-hivis-pale"
+            className="min-h-11 rounded-md bg-signal px-3 py-2 font-medium text-white active:bg-signal/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             Install
           </button>
@@ -99,7 +99,7 @@ export function InstallPrompt() {
         <button
           type="button"
           onClick={dismiss}
-          className="rounded-md border border-line px-3 py-2 text-sm text-ink active:bg-raised"
+          className="min-h-11 rounded-md border border-line px-3 py-2 text-sm text-ink active:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           Not now
         </button>

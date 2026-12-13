@@ -22,7 +22,7 @@ import {
 /**
  * The certificate register against the real database, inside a transaction that always rolls back
  * (slice 13). The cases a screen cannot show: technician scoping, the audit row, soft delete, and the
- * date buckets that the dashboard tile and the `/certificates` list both read.
+ * date buckets that the `/certificates` list reads.
  */
 
 function contextFor(

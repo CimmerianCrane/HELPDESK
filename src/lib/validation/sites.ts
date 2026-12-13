@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * Input schemas for customer sites. A site exists so a crane, a job and a ticket all point at the
+ * Input schemas for customer sites. A site exists so a crane and a job both point at the
  * same physical place: the address where someone has to turn up, plus the things a technician needs
  * to know before they get through the gate.
  */

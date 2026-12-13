@@ -3,7 +3,6 @@ import { env } from '@/lib/env'
 import { zonedParts } from '@/lib/time'
 
 export const DOCUMENT_PREFIXES = {
-  TICKET: 'TKT',
   JOB: 'JOB',
   REPORT: 'RPT',
   DELIVERY_ORDER: 'DO',

@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { formValues } from '@/lib/validation/parse'
 import { runAction, type FormState } from '@/server/action-result'
 import { requireAuth } from '@/server/auth/context'
-import { convertTicketToJobs, createJob, transitionJob, updateJob } from '@/server/jobs/jobs'
+import { createJob, transitionJob, updateJob } from '@/server/jobs/jobs'
 
 /**
  * Job actions: form → plain object → service → revalidate. Permissions are the service's business
@@ -52,40 +52,4 @@ export async function updateJobAction(
     revalidatePath('/jobs')
     revalidatePath(`/jobs/${jobId}`)
   }, 'Job saved.')
-}
-
-/**
- * Converts a ticket. The form posts one group of fields per job with the same names, so `formValues`
- * arrives as `string | string[]`; this is the one place that turns the columns back into rows.
- */
-export async function convertTicketAction(
-  ticketId: string,
-  _previous: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const values = formValues(formData)
-  const column = (name: string): string[] => {
-    const value = values[name]
-    if (value === undefined) return []
-    return Array.isArray(value) ? value : [value]
-  }
-
-  const jobTypeIds = column('jobTypeId')
-  const priorities = column('priority')
-  const descriptions = column('description')
-  const jobs = jobTypeIds.map((jobTypeId, index) => ({
-    jobTypeId,
-    priority: priorities[index] ?? 'P3',
-    description: descriptions[index] ?? '',
-  }))
-
-  const state = await runAction(async () => {
-    await convertTicketToJobs(await requireAuth(), ticketId, { jobs })
-    revalidatePath('/tickets')
-    revalidatePath(`/tickets/${ticketId}`)
-    revalidatePath('/jobs')
-    revalidatePath('/dashboard')
-  }, 'Jobs created.')
-
-  return state
 }

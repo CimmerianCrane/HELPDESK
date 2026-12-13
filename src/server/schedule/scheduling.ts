@@ -7,6 +7,7 @@ import {
   bumpSchema,
   localSpan,
   moveCardSchema,
+  planVisitSchema,
   rescheduleSchema,
   unassignTechnicianSchema,
   type BoardFilter,
@@ -47,7 +48,7 @@ import {
  *
  *   - **A competency gap is a refusal; a clash is a warning with an override.** The setting decides
  *     whether a gap blocks. A double-booking or a clash with leave only warns, and the caller passes
- *     `override` to proceed — a missing ticket cannot be waved through by a tired dispatcher at
+ *     `override` to proceed — a missing qualification cannot be waved through by a tired dispatcher at
  *     18:00, but a busy afternoon sometimes has to be.
  *   - **Assigning a technician with a date moves the job to SCHEDULED.** A dated, staffed job left in
  *     TRIAGED would make the board and the lifecycle disagree. The move writes the same history row
@@ -1057,6 +1058,135 @@ export async function moveJobCard(
         technicianId,
         scheduledStart: after?.scheduledStart ?? null,
         scheduledEnd: after?.scheduledEnd ?? null,
+        warnings,
+      }
+    },
+    client,
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Planning a visit in one step
+// ---------------------------------------------------------------------------
+
+export interface PlanVisitResult {
+  jobId: string
+  jobNumber: string
+  status: JobStatus
+  warnings: string[]
+}
+
+/**
+ * Dates and a technician in one submit, triaging a new job on the way.
+ *
+ * This exists because the same three decisions were three separate forms — "move to triaged", "set
+ * the dates", "assign somebody" — and a beginner had to know that order before the first one was
+ * offered. It is a composition of the two services above, not a third set of rules: the competency
+ * block, the clash warnings, the override reason and the auto-move to SCHEDULED are the same code a
+ * dispatcher hits through the separate forms, so the two paths cannot disagree.
+ *
+ * One transaction, so a plan is all-or-nothing. `rescheduleJob` and `assignTechnician` are passed the
+ * same `tx` — the mistake this is designed to avoid is a commit that sets the dates and then fails to
+ * assign, leaving a job the board cannot draw.
+ */
+export async function planVisit(
+  context: AuthContext,
+  jobId: string,
+  raw: unknown,
+  client: Tx = db,
+): Promise<PlanVisitResult> {
+  // All three capabilities are needed for the three things this does. Every office role that can
+  // reach this screen holds them together; the check is here so a narrower future role cannot.
+  assertCan(context, 'job.transition')
+  assertCan(context, 'job.schedule')
+  assertCan(context, 'job.assign')
+  const input = parseInput(planVisitSchema, raw)
+
+  return withAudit(
+    context,
+    async (tx, log) => {
+      const job = await tx.job.findFirst({
+        where: { id: jobId, ...jobReadWhere(context) },
+        select: { id: true, number: true, status: true },
+      })
+      if (!job) throw new NotFoundError('No such job.')
+
+      // Planning is only meaningful before the work is planned. A quoted job waits for the customer;
+      // a held one has a reason to clear first. Both are left for the status form to explain.
+      if (!['NEW', 'TRIAGED', 'APPROVED'].includes(job.status)) {
+        throw new RuleError(
+          'This job is past planning. Use the status controls to move it on.',
+        )
+      }
+
+      // A brand-new job has to be triaged before it may be scheduled — NEW has no SCHEDULED in its
+      // legal moves. Entering a date is the triage decision, so it is recorded as one, stamping
+      // `respondedAt` the way a deliberate triage always has.
+      if (job.status === 'NEW') {
+        await tx.job.update({
+          where: { id: job.id },
+          data: { status: 'TRIAGED', respondedAt: new Date() },
+        })
+        await tx.jobStatusHistory.create({
+          data: {
+            jobId: job.id,
+            fromStatus: 'NEW',
+            toStatus: 'TRIAGED',
+            reason: 'Triaged while planning the visit.',
+            changedById: context.userId,
+          },
+        })
+        await log({
+          entity: 'Job',
+          entityId: job.id,
+          action: 'UPDATE',
+          before: { status: 'NEW' },
+          after: { status: 'TRIAGED', via: 'planVisit' },
+        })
+      }
+
+      const warnings: string[] = []
+
+      // Dates first: the assignment's double-booking check reads the job's own window, so it should
+      // read the window being planned rather than the empty one it is replacing.
+      const moved = await rescheduleJob(
+        context,
+        job.id,
+        {
+          scheduledStart: input.scheduledStart,
+          scheduledEnd: input.scheduledEnd,
+          confirm: input.confirm ? 'on' : undefined,
+        },
+        tx,
+      )
+      warnings.push(...moved.warnings)
+
+      // Then the technician. This is also what moves TRIAGED/APPROVED → SCHEDULED once the dates
+      // exist, so the plan ends in the state the separate forms would have reached in two steps.
+      const assigned = await assignTechnician(
+        context,
+        job.id,
+        {
+          technicianId: input.technicianId,
+          isLead: input.isLead ? 'on' : undefined,
+          override: input.override ? 'on' : undefined,
+          // The plan schema normalises an empty reason to `null`; the assignment schema takes a
+          // string or nothing, so `null` is passed on as `undefined` rather than refused.
+          overrideReason: input.overrideReason ?? undefined,
+        },
+        tx,
+      )
+      warnings.push(...assigned.warnings)
+
+      const after = await tx.job.findFirstOrThrow({
+        where: { id: job.id },
+        select: { status: true },
+      })
+
+      return {
+        jobId: job.id,
+        jobNumber: job.number,
+        status: after.status,
         warnings,
       }
     },

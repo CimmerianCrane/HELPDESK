@@ -13,7 +13,7 @@ import type { TemplateField, TemplateSchema } from '@/lib/templates/schema'
  *  - `Report.data.checklist` follows the **checklist template** the technician filled in on site.
  *    It is keyed by `ChecklistItem.code`, not by report field keys, because the two catalogues are
  *    versioned independently. The reserved `checklist` key is the one thing this file adds to the
- *    template-declared map; it is recorded in `docs/ASSUMPTIONS.md`.
+ *    template-declared map; it is reserved.
  *
  * Both are stripped of unknown keys on the way through, so a phone that has an old copy of a
  * template cannot smuggle extra fields into the stored JSON.
