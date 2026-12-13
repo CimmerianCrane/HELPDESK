@@ -1,56 +1,61 @@
 @import 'tailwindcss';
 
 /*
- * Cimmerian Crane — Hi-Vis Industrial.
+ * Cimmerian Crane — Harbour Blue.
  *
- * Safety signage, not SaaS. The chrome is the charcoal of a machine housing, the work sits on an
- * off-white sheet, and the one saturated colour is Hi-Vis yellow — the colour of every barriered
- * edge on a site. Yellow is a *signal*, so it is spent on the current navigation item, the primary
- * action and the classification mark; running text never sits on it (white on yellow is 1.6:1), it
- * takes charcoal at 9.8:1. Status colour stays real red / amber / green — a FAIL is never softened.
+ * Calm and engineered: one signal blue on cool steel greys, readable on a tablet in daylight. The
+ * chrome is Harbour ink, the work sits on a steel ground, and cards are flat white with a hairline
+ * border — no shadows, no hazard stripes. Status is always a word first and a colour second; only
+ * the exception earns a tone.
  *
- * Surfaces separate by tone, not by a line or a shadow: frame → sheet → panel → raised. `line` is
- * only for what the eye must find (a field's edge, a table's edge).
+ * Surfaces separate by tone, not by elevation: frame → ground → panel → raised, with `line` only for
+ * what the eye must find (a field's edge, a card's edge, a table's edge).
  *
- * Contrast (WCAG, worst surface each text can land on): ink 14.6:1, muted 7.0:1, faint 4.7:1 on a
- * raised panel; neg 6.5:1, warn 5.9:1, pos 5.3:1, info 7.3:1 on white; white on accent 15.8:1;
- * charcoal on hi-vis 9.8:1; on-anchor 14.6:1 on charcoal. Tone steps: white→sheet 1.08,
- * white→panel 1.15, white→raised 1.19.
+ * Contrast (WCAG): ink 14.93:1 on steel; muted 6.35:1; faint 4.75:1 on raised; control 3.03:1 on
+ * steel (non-text boundary); white on signal 6.67:1; done green 6.65:1 and attention rust 6.49:1 on
+ * white; green/blue/rust text on a 12% tint 5.38–5.56:1; on-anchor 14.49:1 and signal-bright 8.82:1
+ * on ink. Signal itself is 2.43:1 on ink — never use it as text or a focus ring there.
  */
 @theme {
-  /* The chrome. Safety-hazard yellow diagonals run over this band. */
-  --color-anchor: #1f2328;
-  --color-anchor-soft: #2b3037;
-  --color-on-anchor: #f5f6f7;
-  --color-on-anchor-muted: #a8b0b8;
+  /* The chrome. */
+  --color-anchor: #0f2233;
+  --color-anchor-soft: #17344c;
+  --color-on-anchor: #f3f6f9;
+  --color-on-anchor-muted: #a7b4c2;
 
   /* The work. */
-  --color-sheet: #f5f6f7;
-  --color-panel: #edeff1;
-  --color-raised: #e4e7ea;
+  --color-sheet: #f3f6f9;
+  --color-panel: #eef3f7;
+  --color-raised: #e1e9f0;
   --color-field: #ffffff;
 
-  --color-line: #c9ced4;
-  --color-rule: #e3e6e9;
+  --color-line: #d6dfe8;
+  --color-rule: #e6edf3;
+  /* An interactive boundary, dark enough to meet the 3:1 non-text contrast rule. `line` is a
+     hairline for cards and tables only. */
+  --color-control: #7d90a3;
 
-  --color-ink: #1f2328;
-  --color-muted: #4a5560;
-  --color-faint: #616c77;
+  --color-ink: #0f2233;
+  --color-muted: #4a5c6e;
+  --color-faint: #52657a;
 
-  /* The one signal, and the neutral that carries an action when the signal is already spent. */
-  --color-hivis: #ffc20e;
-  --color-hivis-pale: #fff4cc;
-  --color-accent: #1f2328;
+  /* The one signal, its tint, and the light variant for text on the ink chrome. */
+  --color-signal: #0b5cad;
+  --color-signal-pale: #e4edf7;
+  --color-signal-bright: #8fc5f2;
+  --color-accent: #0b5cad;
+  --color-accent-strong: #084b8a;
   --color-accent-fg: #ffffff;
 
-  --color-neg: #b3261e;
-  --color-warn: #8a5a00;
-  --color-pos: #1f7a4c;
-  --color-info: #1e5a8a;
+  --color-neg: #a8380a;
+  /* One attention colour in this palette: the word on the badge says which exception it is. */
+  --color-warn: #a8380a;
+  --color-pos: #17694a;
+  --color-info: #0b5cad;
 
-  /* Barlow Condensed carries headings, Inter the running text, JetBrains Mono the identifiers. */
+  /* IBM Plex Sans carries the UI and the headings; Plex Mono the identifiers. */
   --font-sans: var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: var(--font-barlow), 'Arial Narrow', system-ui, sans-serif;
+  --font-display: var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, 'Cascadia Mono', monospace;
 
   --text-title: 30px;
@@ -70,13 +75,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Every heading is set in the condensed display face — the same authority as a sign on a machine. */
+/* Every heading is set in the same sans, at semibold — a sign on a machine, not a poster. */
 h1,
 h2,
 h3 {
   font-family: var(--font-display);
   font-weight: 600;
-  letter-spacing: 0.01em;
 }
 
 /* Figures line up wherever they are compared. */
@@ -90,33 +94,6 @@ table,
   font-family: var(--font-mono);
   font-size: 0.92em;
   letter-spacing: -0.01em;
-}
-
-/*
- * The hazard band: 45° stripes of Hi-Vis yellow on the charcoal chrome. It is the product's own
- * device — every crane on our sites wears it on a barrier — and it is used exactly twice: at the top
- * of the window's chrome and along the foot of a primary action bar. Never on content.
- *
- * A `repeating-linear-gradient` with two hard stops is a flat stripe pattern, not a decorative
- * blend, which is why each one below carries the lint's exemption.
- */
-.hazard-band {
-  /* Two hard stops are a stripe, not a fade — the product's signature mark. */
-  background-image: repeating-linear-gradient( /* taste-skill-ignore gradient */
-    -45deg,
-    var(--color-hivis) 0 14px,
-    var(--color-anchor) 14px 28px
-  );
-}
-
-/* A 3px hazard edge down the left of anything flagged Do Not Operate, whatever the surface. */
-.hazard-edge {
-  /* The same two-stop stripe at a finer pitch. */
-  background-image: repeating-linear-gradient( /* taste-skill-ignore gradient */
-    -45deg,
-    var(--color-hivis) 0 6px,
-    var(--color-anchor) 6px 12px
-  );
 }
 
 /*

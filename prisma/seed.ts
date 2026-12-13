@@ -10,7 +10,6 @@ import {
 import { nextDocumentNumber } from '../src/server/documents/sequence'
 import { postMovement } from '../src/server/inventory/stock'
 import { hashPassword } from '../src/server/auth/password'
-import { DEFAULT_SLA_POLICIES } from '../src/server/sla/sla'
 import { wallTimeToUtc } from '../src/lib/time'
 import type { TemplateSection } from '../src/lib/templates/schema'
 import { seedCraneChecklists, seedJobTypesAndTemplates } from './seed-templates'
@@ -142,36 +141,6 @@ async function seedUsers(): Promise<number> {
     )
   }
 
-  return created
-}
-
-/**
- * Company-wide SLA targets. Contract overrides are created by the office, not by the seed — but every
- * priority needs a default, or a timer would have nothing to count down from.
- *
- * `findFirst` rather than `upsert`: the unique key is `[priority, contractId]` and Postgres treats
- * every NULL `contractId` as distinct, so the database will happily hold two identical "company-wide"
- * rows. Only the first one is meaningful, and a re-run of the seed must not add a second.
- */
-async function seedSlaPolicies(): Promise<number> {
-  let created = 0
-  for (const policy of DEFAULT_SLA_POLICIES) {
-    const existing = await db.slaPolicy.findFirst({
-      where: { priority: policy.priority, contractId: null },
-      select: { id: true },
-    })
-    if (existing) continue
-
-    await db.slaPolicy.create({
-      data: {
-        priority: policy.priority,
-        contractId: null,
-        responseMinutes: policy.responseMinutes,
-        resolutionMinutes: policy.resolutionMinutes,
-      },
-    })
-    created += 1
-  }
   return created
 }
 
@@ -909,8 +878,8 @@ function demoAnswers(raw: unknown): Record<string, unknown> {
 }
 
 /**
- * The rest of the §13 demo estate: 8 customers, ~27 cranes, 30 closed jobs with issued reports, two
- * open P1 tickets and a parts store with a few lines below reorder.
+ * The rest of the §13 demo estate: 8 customers, ~27 cranes, 30 closed jobs with issued reports and a
+ * parts store with a few lines below reorder.
  *
  * It sits on top of `seedWork` rather than replacing it, because `seedWork` only fills an *empty*
  * database and a development database that already has a customer would otherwise never gain the
@@ -1154,8 +1123,6 @@ async function seedDemoBook(): Promise<void> {
           respondedAt: start,
           scheduledStart: start,
           scheduledEnd: end,
-          slaResponseDue: start,
-          slaResolveDue: finished,
           completedAt: finished,
           reviewedAt: finished,
           closedAt: status === 'CLOSED' ? finished : null,
@@ -1206,60 +1173,6 @@ async function seedDemoBook(): Promise<void> {
   if (jobsAdded > 0) {
     console.log(`Demo book: ${jobsAdded} historical job(s) and ${reportsAdded} issued report(s).`)
   }
-
-  // --- two open P1 tickets ---------------------------------------------------------------------
-
-  const openTickets = [
-    {
-      assetTag: 'JPE-002',
-      minutesAgo: 40,
-      status: 'NEW' as const,
-      description:
-        'Long travel brake failed its test on JPE-002. Crane is tagged out; please attend today.',
-      triageNotes: null,
-    },
-    {
-      assetTag: 'KLH-003',
-      minutesAgo: 150,
-      status: 'TRIAGED' as const,
-      description: 'Hoist brake overheating and smelling hot on KLH-003. Operator has stopped the block.',
-      triageNotes: 'P1 confirmed. Parts team checking brake lining stock; technician to attend tonight.',
-    },
-  ]
-
-  let ticketsAdded = 0
-  for (const demo of openTickets) {
-    // Looked up by tag rather than from `cranes`: one of these is a crane `seedWork` created, so it
-    // is not in this function's own list.
-    const crane = await db.crane.findUnique({
-      where: { assetTag: demo.assetTag },
-      select: { id: true, siteId: true, customerId: true },
-    })
-    if (!crane) continue
-    const existing = await db.ticket.findFirst({
-      where: { description: demo.description },
-      select: { id: true },
-    })
-    if (existing) continue
-
-    await db.ticket.create({
-      data: {
-        number: await nextDocumentNumber(db, 'TICKET', { timeZone }),
-        source: 'PHONE',
-        customerId: crane.customerId,
-        siteId: crane.siteId,
-        craneId: crane.id,
-        description: demo.description,
-        priority: 'P1',
-        status: demo.status,
-        reportedAt: new Date(Date.now() - demo.minutesAgo * 60_000),
-        respondedAt: demo.status === 'TRIAGED' ? new Date(Date.now() - demo.minutesAgo * 30_000) : null,
-        triageNotes: demo.triageNotes,
-      },
-    })
-    ticketsAdded += 1
-  }
-  if (ticketsAdded > 0) console.log(`Demo book: ${ticketsAdded} open P1 ticket(s).`)
 
   // --- parts store -----------------------------------------------------------------------------
 
@@ -1411,12 +1324,6 @@ async function main() {
       description:
         'Block assignment of a technician whose required competency has expired. When false, warn only.',
     },
-    {
-      key: 'complianceNotice',
-      value:
-        'Rules are configured by your team. Verify against current MOM requirements with your Authorised Examiner.',
-      description: 'Standing notice shown on the compliance rules admin screen (brief §7.4).',
-    },
   ]
 
   for (const setting of defaults) {
@@ -1430,9 +1337,6 @@ async function main() {
   console.log(`Seeded ${defaults.length} settings.`)
   await seedJobTypesAndTemplates(db)
   await seedCraneChecklists(db)
-
-  const policies = await seedSlaPolicies()
-  if (policies > 0) console.log(`Seeded ${policies} SLA policies.`)
 
   await seedUsers()
   await seedScheduling()

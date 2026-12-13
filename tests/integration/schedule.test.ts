@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Role } from '@prisma/client'
-import { ForbiddenError, NotFoundError, RuleError } from '@/server/auth/errors'
+import { ForbiddenError, NotFoundError, RuleError, ValidationError } from '@/server/auth/errors'
 import type { AuthContext } from '@/server/auth/types'
 import {
   assignTechnician,
   bumpScheduledJob,
   moveJobCard,
+  planVisit,
   rescheduleJob,
   scheduleBoard,
   unassignTechnician,
@@ -1052,6 +1053,118 @@ describe('dragging a card on the board', () => {
       const job = await scheduledJob(tx, base)
       await expect(
         moveJobCard(contextFor(storekeeper), job.id, { technicianId: 'unassigned' }, tx),
+      ).rejects.toBeInstanceOf(ForbiddenError)
+    })
+  })
+})
+
+describe('planning a visit in one step', () => {
+  it('triages a new job, dates it and staffs it, in one transaction', async () => {
+    await inRolledBackTx(async (tx) => {
+      const dispatcher = await makeUser(tx, 'DISPATCHER')
+      const context = contextFor(dispatcher)
+      const tech = await makeTechnician(tx)
+      const base = await craneFixtures(tx)
+      const job = await scheduledJob(tx, base, { status: 'TRIAGED' })
+      await tx.job.update({
+        where: { id: job.id },
+        data: { status: 'NEW', scheduledStart: null, scheduledEnd: null },
+      })
+
+      const result = await planVisit(
+        context,
+        job.id,
+        {
+          scheduledStart: '2026-12-01T08:00',
+          scheduledEnd: '2026-12-01T10:30',
+          technicianId: tech.technician.id,
+        },
+        tx,
+      )
+
+      expect(result.status).toBe('SCHEDULED')
+
+      const after = await tx.job.findUniqueOrThrow({
+        where: { id: job.id },
+        include: { technicians: true },
+      })
+      expect(after.status).toBe('SCHEDULED')
+      expect(after.scheduledStart).not.toBeNull()
+      expect(after.technicians.map((row) => row.technicianId)).toEqual([tech.technician.id])
+
+      // Triage is a real history row, and it stamped the response clock.
+      const history = await tx.jobStatusHistory.findMany({
+        where: { jobId: job.id },
+        orderBy: { changedAt: 'asc' },
+      })
+      expect(history.map((row) => row.toStatus)).toEqual(['TRIAGED', 'SCHEDULED'])
+      expect(after.respondedAt).not.toBeNull()
+    })
+  })
+
+  it('refuses a job that is past planning rather than silently rescheduling it', async () => {
+    await inRolledBackTx(async (tx) => {
+      const dispatcher = await makeUser(tx, 'DISPATCHER')
+      const tech = await makeTechnician(tx)
+      const base = await craneFixtures(tx)
+      const job = await scheduledJob(tx, base, { status: 'SCHEDULED' })
+
+      await expect(
+        planVisit(
+          contextFor(dispatcher),
+          job.id,
+          {
+            scheduledStart: '2026-12-01T08:00',
+            scheduledEnd: '2026-12-01T10:30',
+            technicianId: tech.technician.id,
+          },
+          tx,
+        ),
+      ).rejects.toBeInstanceOf(RuleError)
+    })
+  })
+
+  it('refuses an override with no reason, at the schema', async () => {
+    await inRolledBackTx(async (tx) => {
+      const dispatcher = await makeUser(tx, 'DISPATCHER')
+      const tech = await makeTechnician(tx)
+      const base = await craneFixtures(tx)
+      const job = await scheduledJob(tx, base, { status: 'APPROVED' })
+
+      await expect(
+        planVisit(
+          contextFor(dispatcher),
+          job.id,
+          {
+            scheduledStart: '2026-12-01T08:00',
+            scheduledEnd: '2026-12-01T10:30',
+            technicianId: tech.technician.id,
+            override: 'on',
+          },
+          tx,
+        ),
+      ).rejects.toBeInstanceOf(ValidationError)
+    })
+  })
+
+  it('is not something a finance role may do', async () => {
+    await inRolledBackTx(async (tx) => {
+      const finance = await makeUser(tx, 'FINANCE')
+      const tech = await makeTechnician(tx)
+      const base = await craneFixtures(tx)
+      const job = await scheduledJob(tx, base, { status: 'TRIAGED' })
+
+      await expect(
+        planVisit(
+          contextFor(finance),
+          job.id,
+          {
+            scheduledStart: '2026-12-01T08:00',
+            scheduledEnd: '2026-12-01T10:30',
+            technicianId: tech.technician.id,
+          },
+          tx,
+        ),
       ).rejects.toBeInstanceOf(ForbiddenError)
     })
   })

@@ -3,29 +3,24 @@ import type { FormState } from '@/server/action-result'
 /**
  * Shared form styling, so every form in the app looks like the same app.
  *
- * Surfaces here separate by tone, not by a line or a shadow: a panel is one step off the sheet, a
- * field is the white of a clean page. `--color-line` is only for what the eye must find (a field's
- * edge, a table's edge). The charcoal `accent` is the primary action; Hi-Vis yellow is the product's
- * signal and is spent on the current nav item and the classification marks, never on body text.
+ * Harbour Blue: a card is flat white with a hairline border; `panel` and `raised` remain the muted
+ * tone steps for table heads and secondary actions. The signal blue is the primary action and is
+ * never used behind body text.
  */
 
 export const inputClass =
-  'mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink placeholder:text-faint focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40 disabled:bg-panel disabled:text-muted'
+  'mt-1 block w-full rounded-md border border-control bg-field px-3 py-2 text-ink placeholder:text-faint focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/50 disabled:bg-panel disabled:text-muted'
 
 export const labelClass = 'block text-sm font-medium text-ink'
 
 export const buttonClass =
-  'rounded-md bg-accent px-4 py-2 font-medium text-accent-fg hover:bg-anchor-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60'
-
-/** The Hi-Vis action. One per screen, on the thing the screen exists to do. */
-export const hiVisButtonClass =
-  'rounded-md bg-hivis px-4 py-2 font-semibold text-ink hover:bg-hivis/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60'
+  'rounded-md bg-accent px-4 py-2 font-medium text-accent-fg hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60'
 
 export const secondaryButtonClass =
-  'rounded-md bg-raised px-4 py-2 font-medium text-ink hover:bg-panel disabled:opacity-60'
+  'rounded-md bg-raised px-4 py-2 font-medium text-ink hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60'
 
-// A panel is a tone step off the sheet — no border, no elevation. `rounded-lg` is this app's one radius.
-export const cardClass = 'rounded-lg bg-panel p-6'
+// A flat white card with a hairline border — the brief's core surface, one radius everywhere.
+export const cardClass = 'rounded-xl border border-line bg-field p-6'
 
 /** Document numbers, asset tags and codes, in the identifier face and lining figures. */
 export const codeClass = 'text-[0.92em] tracking-tight'

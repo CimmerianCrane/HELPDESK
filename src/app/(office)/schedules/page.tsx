@@ -75,7 +75,7 @@ export default async function SchedulesPage({
             name="q"
             defaultValue={filters.q}
             placeholder="Asset tag, customer or site"
-            className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           />
         </div>
 
@@ -87,7 +87,7 @@ export default async function SchedulesPage({
             id="due"
             name="due"
             defaultValue={filters.due}
-            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           >
             <option value="">Everything</option>
             <option value="overdue">{DUE_BUCKET_LABELS.overdue}</option>
@@ -106,7 +106,7 @@ export default async function SchedulesPage({
             id="scheduleType"
             name="scheduleType"
             defaultValue={filters.scheduleType}
-            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           >
             <option value="">All</option>
             {SCHEDULE_TYPES.map((type) => (
@@ -212,8 +212,8 @@ export default async function SchedulesPage({
         <section className={cardClass}>
           <h2 className="font-semibold text-ink">Add a schedule</h2>
           <p className="mt-1 mb-5 text-sm text-muted">
-            Intervals are yours to set here. Nothing in the app decides one for you — that is what the
-            compliance rules in slice 14 will be for, with a source reference beside each.
+            Intervals are yours to set here, or copy one from a compliance rule when the obligation is
+            statutory. Nothing in the app decides one for you.
           </p>
           <CreateScheduleForm />
         </section>

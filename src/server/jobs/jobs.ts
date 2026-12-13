@@ -5,7 +5,6 @@ import { addDays, wallTimeToUtc } from '@/lib/time'
 import { contractCoversCranes } from '@/lib/validation/contracts'
 import { parseInput } from '@/lib/validation/parse'
 import {
-  convertTicketSchema,
   createJobSchema,
   jobFilterSchema,
   transitionJobSchema,
@@ -23,43 +22,30 @@ import {
   customerReadWhere,
   jobReadWhere,
   siteReadWhere,
-  ticketReadWhere,
 } from '@/server/auth/scope'
 import type { AuthContext } from '@/server/auth/types'
 import { nextDocumentNumber } from '@/server/documents/sequence'
 import { notifyDispatchersOfJobP1 } from '@/server/notify/notify'
 import { getSettings } from '@/server/settings/settings'
-import { addMinutes, resolveSlaTargets, slaState, type SlaResult } from '@/server/sla/sla'
 import { canTransition, timestampFieldFor } from './status'
 
 /**
  * Jobs: the work itself (brief §4.2).
  *
- * A job is created either straight from the office or from a triaged ticket, and then moves through
- * the lifecycle in `status.ts`. This service owns three things that must not be duplicated elsewhere:
+ * A job is created from the office, by the daily cron from a due schedule, or from a finding on an
+ * earlier job, and then moves through the lifecycle in `status.ts`. This service owns three things
+ * that must not be duplicated elsewhere:
  *
- *   - **Creation resolves the location.** The same customer → site → crane rules as tickets: a job
- *     cannot be raised against another customer's crane, and the crane's site is the truth.
- *   - **SLA deadlines are snapshotted at creation.** `slaResponseDue` / `slaResolveDue` are written
- *     once, so editing an SLA policy next month cannot rewrite whether a job met its target.
+ *   - **Creation resolves the location.** A job cannot be raised against another customer's crane,
+ *     and the crane's site is the truth.
  *   - **Every status change writes a history row.** `JobStatusHistory` is the record the brief asks
  *     for (§ rule 7): who moved it, from what, to what, when, and why.
  */
-
-export interface JobTicketRef {
-  id: string
-  number: string
-}
 
 export interface JobTypeRef {
   id: string
   code: string
   name: string
-}
-
-export interface JobSla {
-  response: SlaResult
-  resolution: SlaResult
 }
 
 export interface JobSummary {
@@ -76,14 +62,12 @@ export interface JobSummary {
   customer: { id: string; legalName: string; tradingName: string | null }
   site: { id: string; name: string } | null
   cranes: Array<{ id: string; assetTag: string; status: string }>
-  ticket: JobTicketRef | null
   scheduledStart: Date | null
   scheduledEnd: Date | null
   reportedAt: Date | null
   respondedAt: Date | null
   completedAt: Date | null
   closedAt: Date | null
-  sla: JobSla
 }
 
 export interface JobHistoryEntry {
@@ -124,8 +108,6 @@ const jobSelect = {
   customerPoRef: true,
   scheduledStart: true,
   scheduledEnd: true,
-  slaResponseDue: true,
-  slaResolveDue: true,
   reportedAt: true,
   respondedAt: true,
   completedAt: true,
@@ -140,7 +122,6 @@ const jobSelect = {
     select: { crane: { select: { id: true, assetTag: true, status: true } } },
     orderBy: { crane: { assetTag: 'asc' } },
   },
-  ticket: { select: { id: true, number: true } },
 } satisfies Prisma.JobSelect
 
 /** The two follow-up links, read only where the job's own page needs them — never in a list. */
@@ -151,39 +132,7 @@ const followUpSelect = {
 
 type JobRow = Prisma.JobGetPayload<{ select: typeof jobSelect }>
 
-/**
- * SLA state from the snapshotted deadlines rather than from today's policy. `startedAt` is the due
- * date minus the target, which is how the job was priced when it was created.
- */
-export function jobSla(
-  row: {
-    reportedAt: Date | null
-    respondedAt: Date | null
-    completedAt: Date | null
-    closedAt: Date | null
-    slaResponseDue: Date | null
-    slaResolveDue: Date | null
-  },
-  now: Date,
-): JobSla {
-  const window = (due: Date | null, metAt: Date | null): SlaResult => {
-    if (!due) return { dueAt: null, state: 'on-time', remainingMs: null, elapsedMs: null }
-    const startedAt = row.reportedAt
-    const targetMinutes = startedAt
-      ? Math.max(0, Math.round((due.getTime() - startedAt.getTime()) / 60_000))
-      : 0
-    return slaState({ startedAt, targetMinutes, metAt }, now)
-  }
-
-  return {
-    response: window(row.slaResponseDue, row.respondedAt),
-    // Resolution is met when the work is finished, not when it is invoiced: the customer's window is
-    // about the crane being usable again.
-    resolution: window(row.slaResolveDue, row.completedAt ?? row.closedAt),
-  }
-}
-
-function toSummary(row: JobRow, now: Date): JobSummary {
+function toSummary(row: JobRow): JobSummary {
   return {
     id: row.id,
     number: row.number,
@@ -197,14 +146,12 @@ function toSummary(row: JobRow, now: Date): JobSummary {
     customer: row.customer,
     site: row.site,
     cranes: row.cranes.map(({ crane }) => crane),
-    ticket: row.ticket,
     scheduledStart: row.scheduledStart,
     scheduledEnd: row.scheduledEnd,
     reportedAt: row.reportedAt,
     respondedAt: row.respondedAt,
     completedAt: row.completedAt,
     closedAt: row.closedAt,
-    sla: jobSla(row, now),
   }
 }
 
@@ -213,20 +160,15 @@ function toSummary(row: JobRow, now: Date): JobSummary {
 // ---------------------------------------------------------------------------
 
 /**
- * The largest list any caller gets. Filters that the database can answer are applied there; the SLA
- * filter is not (its state depends on the snapshotted deadline *and* the clock), so it is applied
- * after the rows come back — which means the page is taken from a capped set rather than from SQL.
- * At the scale in ASSUMPTIONS 5 that cap is the whole book of work.
+ * The largest list any caller gets. At the assumed scale (~500 cranes) that cap is the whole book of
+ * work, so no list is ever silently truncated.
  */
 const MAX_JOB_ROWS = 2_000
 
 /**
  * The company-wide list (brief §8): every filter the brief names, in one place.
  *
- * Everything except the SLA state is a `where` clause. The SLA state is computed by `jobSla`, because
- * "breached" is a function of a snapshotted deadline and the current time, not a column — filtering it
- * in SQL would mean a second implementation of the rule, which is exactly what `sla.ts` exists to
- * prevent.
+ * Every filter is a `where` clause; the page is one query.
  *
  * The date range matches the visit date, falling back to when the job was raised for jobs that have
  * not been scheduled. A range is two wall dates in the operating timezone, so it is resolved with the
@@ -237,7 +179,6 @@ export async function listJobs(
   context: AuthContext,
   rawFilters: unknown = {},
   client: Tx = db,
-  now: Date = new Date(),
   timezone: string | null = null,
 ): Promise<JobSummary[]> {
   assertCan(context, 'job.read.all')
@@ -271,7 +212,6 @@ export async function listJobs(
     ...(filters.priority ? { priority: filters.priority } : {}),
     ...(filters.customerId ? { customerId: filters.customerId } : {}),
     ...(filters.jobTypeId ? { jobTypeId: filters.jobTypeId } : {}),
-    ...(filters.ticketId ? { ticketId: filters.ticketId } : {}),
     ...(filters.technicianId
       ? { technicians: { some: { technicianId: filters.technicianId } } }
       : {}),
@@ -295,15 +235,7 @@ export async function listJobs(
     take: MAX_JOB_ROWS,
   })
 
-  let summaries = rows.map((row) => toSummary(row, now))
-
-  if (filters.sla) {
-    summaries = summaries.filter((job) =>
-      [job.sla.response, job.sla.resolution].some((sla) => sla.state === filters.sla),
-    )
-  }
-
-  return summaries
+  return rows.map(toSummary)
 }
 
 /**
@@ -353,7 +285,6 @@ export async function getJob(
   context: AuthContext,
   jobId: string,
   client: Tx = db,
-  now: Date = new Date(),
 ): Promise<JobDetail> {
   assertCan(context, 'job.read.all')
 
@@ -367,7 +298,7 @@ export async function getJob(
   ])
 
   return {
-    ...toSummary(row, now),
+    ...toSummary(row),
     description: row.description,
     internalNotes: row.internalNotes,
     customerPoRef: row.customerPoRef,
@@ -441,10 +372,9 @@ function withNames(history: JobHistoryRow[], nameFor: Map<string, string>): JobH
   }))
 }
 
-/** Counts for the dashboard tile: what is live, what is late, and what is stuck. */
+/** Counts for the job list's tiles: what is live, what is urgent, and what is stuck. */
 export interface JobStats {
   open: number
-  breached: number
   onHold: number
   p1Open: number
 }
@@ -454,34 +384,21 @@ const CLOSED_STATUSES: JobStatus[] = ['CLOSED', 'CANCELLED']
 export async function openJobStats(
   context: AuthContext,
   client: Tx = db,
-  now: Date = new Date(),
 ): Promise<JobStats> {
   assertCan(context, 'job.read.all')
 
   const rows = await client.job.findMany({
     where: { ...jobReadWhere(context), status: { notIn: CLOSED_STATUSES } },
-    select: {
-      priority: true,
-      status: true,
-      reportedAt: true,
-      respondedAt: true,
-      completedAt: true,
-      closedAt: true,
-      slaResponseDue: true,
-      slaResolveDue: true,
-    },
+    select: { priority: true, status: true },
   })
 
-  let breached = 0
   let onHold = 0
   let p1Open = 0
   for (const row of rows) {
-    const sla = jobSla(row, now)
-    if (sla.response.state === 'breached' || sla.resolution.state === 'breached') breached += 1
     if (row.status === 'ON_HOLD') onHold += 1
     if (row.priority === 'P1') p1Open += 1
   }
-  return { open: rows.length, breached, onHold, p1Open }
+  return { open: rows.length, onHold, p1Open }
 }
 
 /** Active job types, for a filter or a form that needs to name the kind of work. */
@@ -513,8 +430,8 @@ export interface JobFormOptions {
 }
 
 /**
- * Everything the create-job form needs, in one payload: the same cascade as ticket intake plus the
- * active job types. Capped at hundreds of cranes by the size of the business, as with tickets.
+ * Everything the create-job form needs, in one payload: the customer → site → crane cascade plus the
+ * active job types. Capped at hundreds of cranes by the size of the business.
  */
 export async function listJobFormOptions(
   context: AuthContext,
@@ -562,8 +479,8 @@ export async function listJobFormOptions(
 /**
  * Resolves the customer, site and cranes into what the `Job` row needs.
  *
- * `Job.siteId` is required by the schema while `Ticket.siteId` is optional, so a job needs a site
- * even when one is not given: it comes from the first crane. A job with cranes at two different sites
+ * `Job.siteId` is required, so a job needs a site even when one is not given: it comes from the
+ * first crane. A job with cranes at two different sites
  * is refused rather than silently filed at the first one — that would send somebody to the wrong
  * plant.
  */
@@ -614,18 +531,17 @@ async function resolveJobLocation(
   return { siteId, craneIds: cranes.map((crane) => crane.id) }
 }
 
-/** Creates one job inside the caller's transaction, shared by direct creation and conversion. */
+/** Creates one job inside the caller's transaction, shared by every creation path. */
 async function createJobRow(
   tx: Tx,
   context: AuthContext,
   input: CreateJobInput,
-  options: { ticketId: string | null; reportedAt: Date },
+  reportedAt: Date,
   parentJobId: string | null = null,
 ): Promise<JobRow> {
   const location = await resolveJobLocation(tx, context, input)
   return insertJob(tx, input, {
-    ticketId: options.ticketId,
-    reportedAt: options.reportedAt,
+    reportedAt,
     location,
     actorId: context.userId,
     parentJobId,
@@ -647,7 +563,7 @@ export interface DueScheduleJobInput {
  *
  * There is no signed-in user to attribute it to and nothing to alert: the location is already known
  * from the schedule's crane, so the scope-based `resolveJobLocation` is bypassed rather than given a
- * forged identity. SLA targets and numbering are the same as any other job — a cron-raised job is a
+ * forged identity. Numbering is the same as any other job — a cron-raised job is a
  * real job the moment it exists.
  */
 export async function createSystemJob(
@@ -661,13 +577,11 @@ export async function createSystemJob(
       customerId: input.customerId,
       siteId: input.siteId,
       craneIds: [input.craneId],
-      ticketId: null,
       priority: input.priority,
       description: input.description,
       internalNotes: null,
     },
     {
-      ticketId: null,
       reportedAt: input.reportedAt,
       location: { siteId: input.siteId, craneIds: [input.craneId] },
       actorId: null,
@@ -676,12 +590,11 @@ export async function createSystemJob(
   return { id: job.id, number: job.number }
 }
 
-/** The shared tail of job creation: SLA snapshot, document number, status history. */
+/** The shared tail of job creation: document number, contract link, status history. */
 async function insertJob(
   tx: Tx,
   input: CreateJobInput,
   options: {
-    ticketId: string | null
     reportedAt: Date
     location: { siteId: string; craneIds: string[] }
     actorId: string | null
@@ -697,9 +610,8 @@ async function insertJob(
   })
   if (!jobType) throw new RuleError('That kind of work is not available.')
 
-  // The contract, if one covers this job, decides which SLA row applies. Null means the company-wide
-  // policy. A contract naming cranes covers a job only when it touches one of them; one naming none
-  // covers the whole account.
+  // The contract an agreement covers this job with, if any. A contract naming cranes covers a job only
+  // when it touches one of them; one naming none covers the whole account.
   const contracts = await tx.contract.findMany({
     where: {
       customerId: input.customerId,
@@ -715,13 +627,10 @@ async function insertJob(
       location.craneIds,
     ),
   )
-  const targets = await resolveSlaTargets(input.priority, contract?.id ?? null, tx)
-
   const number = await nextDocumentNumber(tx, 'JOB')
   const job = await tx.job.create({
     data: {
       number,
-      ticketId: options.ticketId,
       parentJobId: options.parentJobId ?? null,
       jobTypeId: input.jobTypeId,
       customerId: input.customerId,
@@ -732,9 +641,6 @@ async function insertJob(
       description: input.description,
       internalNotes: input.internalNotes,
       reportedAt,
-      // Snapshotted once, so a later policy edit cannot rewrite this job's history.
-      slaResponseDue: addMinutes(reportedAt, targets.responseMinutes),
-      slaResolveDue: addMinutes(reportedAt, targets.resolutionMinutes),
       createdById: actorId,
       cranes: { create: location.craneIds.map((craneId) => ({ craneId })) },
       statusHistory: {
@@ -756,20 +662,11 @@ export async function createJob(
 ): Promise<JobSummary> {
   assertCan(context, 'job.create')
   const input = parseInput(createJobSchema, raw)
-  if (input.ticketId) {
-    throw new RuleError('Use the ticket screen to turn a ticket into jobs.')
-  }
 
   const created = await withAudit(
     context,
     async (tx, log) => {
-      const job = await createJobRow(
-        tx,
-        context,
-        input,
-        { ticketId: null, reportedAt: new Date() },
-        options.parentJobId ?? null,
-      )
+      const job = await createJobRow(tx, context, input, new Date(), options.parentJobId ?? null)
 
       await log({
         entity: 'Job',
@@ -802,121 +699,7 @@ export async function createJob(
     client,
   )
 
-  return toSummary(created, new Date())
-}
-
-/**
- * Turns a triaged ticket into one or more jobs and marks the ticket CONVERTED.
- *
- * The ticket keeps its own record; it is not closed, because the call happened and the job numbers
- * may need to be traced back to it. Jobs inherit the customer and, when the ticket named one, the
- * site and crane, and the ticket's priority unless the form overrides it.
- */
-export async function convertTicketToJobs(
-  context: AuthContext,
-  ticketId: string,
-  raw: unknown,
-  client: Tx = db,
-): Promise<JobSummary[]> {
-  assertCan(context, 'job.create')
-  const input = parseInput(convertTicketSchema, raw)
-
-  const created = await withAudit(
-    context,
-    async (tx, log) => {
-      const ticket = await tx.ticket.findFirst({
-        where: { id: ticketId, ...ticketReadWhere(context) },
-        select: {
-          id: true,
-          number: true,
-          status: true,
-          customerId: true,
-          siteId: true,
-          craneId: true,
-          priority: true,
-          reportedAt: true,
-        },
-      })
-      if (!ticket) throw new NotFoundError('No such ticket.')
-      if (ticket.status === 'CONVERTED') {
-        throw new RuleError('This ticket has already become jobs.')
-      }
-      if (ticket.status === 'CLOSED' || ticket.status === 'CANCELLED') {
-        throw new RuleError('Reopen this ticket before turning it into jobs.')
-      }
-
-      const jobs: JobRow[] = []
-      for (const jobInput of input.jobs) {
-        jobs.push(
-          await createJobRow(
-            tx,
-            context,
-            {
-              customerId: ticket.customerId,
-              // A ticket may name no site at all. The job then has to take one from its cranes, and
-              // `resolveJobLocation` refuses if there are none — which is the right outcome: a job
-              // with no address cannot be dispatched.
-              siteId: ticket.siteId,
-              jobTypeId: jobInput.jobTypeId,
-              craneIds: ticket.craneId ? [ticket.craneId] : [],
-              ticketId: ticket.id,
-              priority: jobInput.priority,
-              description: jobInput.description,
-              internalNotes: null,
-            },
-            { ticketId: ticket.id, reportedAt: ticket.reportedAt },
-          ),
-        )
-      }
-
-      // The ticket is finished as an intake record, and its resolution clock stops here: from now on
-      // the jobs carry the target. Stamping `closedAt` while status is CONVERTED is what makes the
-      // ticket drop off the open board and stop counting as breached.
-      await tx.ticket.update({
-        where: { id: ticket.id },
-        data: { status: 'CONVERTED', closedAt: new Date() },
-      })
-
-      await log({
-        entity: 'Ticket',
-        entityId: ticket.id,
-        action: 'UPDATE',
-        before: { status: ticket.status },
-        after: {
-          status: 'CONVERTED',
-          jobIds: jobs.map((job) => job.id),
-          jobNumbers: jobs.map((job) => job.number),
-        },
-      })
-
-      for (const job of jobs) {
-        await log({
-          entity: 'Job',
-          entityId: job.id,
-          action: 'CREATE',
-          after: {
-            number: job.number,
-            ticketId: ticket.id,
-            jobTypeId: job.jobType.id,
-            customerId: job.customer.id,
-            siteId: job.site?.id ?? null,
-            craneIds: job.cranes.map(({ crane }) => crane.id),
-            priority: job.priority,
-            status: job.status,
-          },
-        })
-      }
-
-      // No second P1 alert: the ticket that spawned these jobs already alerted dispatch when it was
-      // raised (or when it was triaged). A duplicate alert for every follow-up job would train
-      // dispatchers to ignore the one that matters.
-      return jobs
-    },
-    client,
-  )
-
-  const now = new Date()
-  return created.map((job) => toSummary(job, now))
+  return toSummary(created)
 }
 
 /**

@@ -34,7 +34,7 @@ export function LoginForm({ next }: { next: string }) {
           required
           aria-invalid={state.fields?.email ? true : undefined}
           aria-describedby={state.fields?.email ? 'email-error' : undefined}
-          className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+          className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
         />
         {state.fields?.email ? (
           <p id="email-error" className="mt-1 text-sm text-neg">
@@ -55,7 +55,7 @@ export function LoginForm({ next }: { next: string }) {
           required
           aria-invalid={state.fields?.password ? true : undefined}
           aria-describedby={state.fields?.password ? 'password-error' : undefined}
-          className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+          className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
         />
         {state.fields?.password ? (
           <p id="password-error" className="mt-1 text-sm text-neg">
@@ -67,7 +67,7 @@ export function LoginForm({ next }: { next: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-md bg-hivis px-4 py-2.5 font-semibold text-ink hover:bg-hivis/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+        className="w-full rounded-md bg-signal px-4 py-2.5 font-semibold text-white hover:bg-signal/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
       >
         {pending ? 'Signing in…' : 'Sign in'}
       </button>

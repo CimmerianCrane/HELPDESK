@@ -18,7 +18,7 @@ import {
 /**
  * The delivery form posts one group of fields per ticked part, with the same names, so `formValues`
  * arrives as `string | string[]`. This is the one place that turns the columns back into lines — the
- * same shape `convertTicketAction` uses for several jobs.
+ * same shape the job actions use for several rows.
  */
 export async function createDeliveryOrderAction(
   jobId: string,
@@ -80,7 +80,7 @@ export async function returnDeliveryOrderAction(
 
 /**
  * The quantity rows of a receipt or a return. `lineId` and the quantity input share a row order
- * because they are rendered together, which is the same assumption `convertTicketAction` makes.
+ * because they are rendered together, which is the same assumption the job actions make.
  */
 function formBody(values: Record<string, string | string[]>): Record<string, unknown> {
   const column = (name: string): string[] => {

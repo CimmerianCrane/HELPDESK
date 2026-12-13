@@ -6,19 +6,18 @@ import { expect, test, type Page } from './fixtures'
  *
  * One browser run through everything Phase 2 added, in the order a real job takes it:
  *
- *   a compliance rule is configured and adopted on a crane → the owner changes and the
- *   re-registration prompt is cleared → an examination certificate is uploaded and appears in the
+ *   a compliance rule is adopted on a crane → the owner changes and the re-registration prompt is
+ *   cleared → an examination certificate is uploaded and appears in the
  *   certificate book → a PM job is completed and rolls its schedule forward → the daily cron queues
  *   the reminder → the report's finding becomes a follow-up job with a quote the customer accepts →
  *   the reviewed job is invoiced, paid, and the two accounting files download.
  *
- * The first leg is the carry-over from `docs/PLAN.md` §7.5: a Playwright path for `/admin/compliance`.
- * It sits at the front because the rule is what the schedule below is based on — the acceptance path
- * starts with the office configuring a rule, not with seed rows.
+ * The rule at the front is configuration and has no write screen, so the test inserts it the way the
+ * seed does — then everything from there is a browser journey.
  *
  * It builds its own customer, site, crane and rule and deletes everything in `afterAll`. Signed in as
- * the ADMIN because the compliance screen is admin-only; the per-role permission answers are proven
- * by the integration tests, not by making this path sign in three times.
+ * the ADMIN; the per-role permission answers are proven by the integration tests, not by making this
+ * path sign in three times.
  */
 
 const PASSWORD = process.env.SEED_PASSWORD ?? 'cimmerian-dev-2026'
@@ -47,8 +46,7 @@ const isoDay = (date: Date) => date.toISOString().slice(0, 10)
 const daysFromNow = (days: number) => isoDay(new Date(Date.now() + days * 86_400_000))
 
 test.beforeAll(async () => {
-  // A crashed earlier run leaves an in-force rule for the same crane type behind, and the service
-  // refuses an overlapping one — clear any before creating ours.
+  // A crashed earlier run leaves its rule behind; clear it so this run owns the reference alone.
   await db.craneSchedule.deleteMany({ where: { rule: { sourceReference: { startsWith: 'E2E compliance ' } } } })
   await db.complianceRule.deleteMany({ where: { sourceReference: { startsWith: 'E2E compliance ' } } })
 
@@ -174,23 +172,21 @@ test('a crane’s whole Phase 2 life, from a compliance rule to the accounting f
   test.setTimeout(540_000)
 
   // ---------------------------------------------------------------------------------------------
-  // 1. A rule is configured on the compliance screen, then adopted on a crane
+  // 1. A rule is configuration, so the test seeds one; the crane's schedule then adopts it
   // ---------------------------------------------------------------------------------------------
-  await signIn(page)
-  await page.goto('/admin/compliance')
-
-  await page.locator('#new-rule-craneType').selectOption('OVERHEAD')
-  await page.locator('#new-rule-scheduleType').selectOption('MONTHLY_SERVICE')
-  await page.locator('#new-rule-intervalMonths').fill('1')
-  await page.locator('#new-rule-sourceReference').fill(RULE_REFERENCE)
-  await page.locator('#new-rule-reviewedAt').fill(daysFromNow(0))
-  await page.getByRole('button', { name: 'Add rule' }).click()
-  await expect(page.getByText('Rule added.')).toBeVisible()
-  await expect(page.getByText(RULE_REFERENCE)).toBeVisible()
-
-  const rule = await db.complianceRule.findFirstOrThrow({ where: { sourceReference: RULE_REFERENCE } })
+  const rule = await db.complianceRule.create({
+    data: {
+      craneType: 'OVERHEAD',
+      scheduleType: 'MONTHLY_SERVICE',
+      intervalMonths: 1,
+      isActive: true,
+      sourceReference: RULE_REFERENCE,
+      reviewedAt: new Date(),
+    },
+  })
   created.ruleId = rule.id
 
+  await signIn(page)
   await page.goto(`/cranes/${created.craneId}`)
   await page.getByText('Add a schedule', { exact: true }).click()
   await page.locator('#crane-schedule-ruleId').selectOption(rule.id)
@@ -376,6 +372,9 @@ test('a crane’s whole Phase 2 life, from a compliance rule to the accounting f
   // ---------------------------------------------------------------------------------------------
   await moveJob(page, created.followUpJobId, 'TRIAGED')
 
+  // The Quote and Invoice blocks on the job page are collapsible sections wrapping their own
+  // "Raise a …" disclosure, so the outer summary is opened first.
+  await page.getByText('Quotes', { exact: true }).click()
   await page.getByText('Raise a quote', { exact: true }).click()
   await page.locator('input[name="description"]:visible').first().fill('Replace the hoist brake pads')
   await page.locator('input[name="quantity"]:visible').first().fill('1')
@@ -396,6 +395,9 @@ test('a crane’s whole Phase 2 life, from a compliance rule to the accounting f
   // 8. The reviewed job is invoiced, issued and paid
   // ---------------------------------------------------------------------------------------------
   await page.goto(`/jobs/${created.jobId}`)
+  // The Invoices block opens by itself on a reviewed job; the summary is still clicked so the test
+  // does not depend on that default.
+  await page.getByText('Invoices', { exact: true }).click()
   await page.getByText('Raise an invoice', { exact: true }).click()
   // `:visible` because the job page keeps the quote form in the DOM inside its closed `<details>`.
   await page.locator('input[name="description"]:visible').first().fill('PM visit — hoist brake inspection')

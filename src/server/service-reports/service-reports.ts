@@ -30,7 +30,7 @@ import { storage } from '@/server/storage/storage'
  * **Why a job-level row and not a Report.** A report is signed against one crane and has a signature
  * of its own. A Service Report covers every crane on the job, is built from the checklists rather
  * than typed, and its prose is editable until approval — three differences that would have made one
- * table serve two documents badly. See `docs/PLAN-SLICES.md` §7.25.
+ * table serve two documents badly.
  */
 
 export interface ServiceReportParagraphView {

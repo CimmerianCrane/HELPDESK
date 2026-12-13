@@ -17,6 +17,7 @@ import {
   assignTechnician,
   bumpScheduledJob,
   moveJobCard,
+  planVisit,
   rescheduleJob,
   unassignTechnician,
 } from '@/server/schedule/scheduling'
@@ -53,6 +54,28 @@ export async function assignTechnicianAction(
         result.warnings.length > 0
           ? `Assigned, over the warning: ${result.warnings.join(' ')}`
           : 'Technician assigned.',
+    }
+  } catch (error) {
+    return toFormState(error)
+  }
+}
+
+export async function planVisitAction(
+  jobId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  // Like `assignTechnicianAction`: an override is a successful plan that should say what it went past,
+  // not a silent one, so the warnings are in the message rather than dropped.
+  try {
+    const result = await planVisit(await requireAuth(), jobId, formValues(formData))
+    refreshBoard(jobId)
+    return {
+      ok: true,
+      message:
+        result.warnings.length > 0
+          ? `Visit planned, over the warning: ${result.warnings.join(' ')}`
+          : 'Visit planned. The job is scheduled.',
     }
   } catch (error) {
     return toFormState(error)

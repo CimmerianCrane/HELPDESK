@@ -5,13 +5,12 @@ import { dashboardSummary } from '@/server/dashboard/dashboard'
 import { jobFixtures, testSuffix, type Tx } from './helpers'
 
 /**
- * The board's new half (UI-REVIEW §5): today's visits, who is on call, and the figure's direction
- * since yesterday.
+ * The day board: today's jobs grouped by site, the crew on them, the derived travel state, and who
+ * holds the phone tonight.
  *
- * These are integration tests because the three new answers all come from different tables —
- * `Job.scheduledStart`, `OnCallShift` and the SLA deadlines — and the questions worth asking are
- * whether they agree with the clock and whether the yesterday comparison is honest rather than a
- * second, differently-defined query.
+ * These are integration tests because the answers come from different tables — `Job.scheduledStart`,
+ * `JobTechnician`, `JobStatusHistory` and `OnCallShift` — and the questions worth asking are whether
+ * they agree with the operating clock.
  */
 
 function contextFor(userId: string, role: Role = 'DISPATCHER'): AuthContext {
@@ -39,10 +38,6 @@ async function dispatcher(tx: Tx) {
   return contextFor(user.id)
 }
 
-const TZ = 'Asia/Singapore'
-
-// The board counts every open job, so any seeded P1 or breach on the shared database is already in
-// the figures. These assert on the direction and the presence of the row under test, not on a total.
 describe('dashboardSummary', () => {
   it('puts a visit scheduled today on today’s board and one tomorrow off it', async () => {
     await inRolledBack(async (tx) => {
@@ -72,17 +67,21 @@ describe('dashboardSummary', () => {
       }
 
       const board = await dashboardSummary(context, tx, now)
-      const numbers = board.today.visits.map((visit) => visit.number)
+      const numbers = [
+        ...board.board.flatMap((site) => site.jobs.map((job) => job.number)),
+        ...board.unassigned.map((job) => job.number),
+      ]
 
       expect(numbers).toContain('BOARD-TODAY')
       expect(numbers).not.toContain('BOARD-TOMORROW')
     })
   })
 
-  it('names who is on call now, and only them', async () => {
+  it('names who holds the phone tonight, and only them', async () => {
     await inRolledBack(async (tx) => {
       const context = await dispatcher(tx)
       const suffix = testSuffix()
+      // 10:00 SGT: tonight is 18:00 today to 08:00 tomorrow.
       const now = new Date('2026-03-10T02:00:00.000Z')
 
       async function technician(name: string) {
@@ -98,59 +97,143 @@ describe('dashboardSummary', () => {
       }
 
       const onCall = await technician('Oncall')
-      const finished = await technician('Finished')
+      const daytime = await technician('Daytime')
 
       await tx.onCallShift.create({
         data: {
           technicianId: onCall.id,
-          startAt: new Date(now.getTime() - 3_600_000),
-          endAt: new Date(now.getTime() + 3_600_000),
+          startAt: new Date('2026-03-10T10:00:00.000Z'), // 18:00 SGT
+          endAt: new Date('2026-03-11T00:00:00.000Z'), // 08:00 SGT next day
         },
       })
       await tx.onCallShift.create({
         data: {
-          technicianId: finished.id,
-          startAt: new Date(now.getTime() - 7_200_000),
-          endAt: new Date(now.getTime() - 3_600_000),
+          technicianId: daytime.id,
+          startAt: new Date('2026-03-10T00:00:00.000Z'), // 08:00 SGT
+          endAt: new Date('2026-03-10T08:00:00.000Z'), // 16:00 SGT — before tonight
         },
       })
 
       const board = await dashboardSummary(context, tx, now)
-      const names = board.today.onCall.map((shift) => shift.technicianName)
+      const names = board.onCall.map((shift) => shift.technicianName)
 
       expect(names).toContain('Oncall')
-      expect(names).not.toContain('Finished')
+      expect(names).not.toContain('Daytime')
     })
   })
 
-  it('reads a job that breached its SLA between yesterday and now as up one', async () => {
+  it('groups the day by site, dedupes the crew, and derives travel from job state', async () => {
     await inRolledBack(async (tx) => {
       const context = await dispatcher(tx)
       const { customer, site, jobType } = await jobFixtures(tx)
+      const suffix = testSuffix()
+      const now = new Date('2026-03-10T02:00:00.000Z') // 10:00 SGT
+      const at = new Date('2026-03-10T03:00:00.000Z') // 11:00 SGT
+      const dispatchedAt = new Date(now.getTime() + 15 * 60_000)
+      const onSiteAt = new Date(now.getTime() + 30 * 60_000)
 
-      const now = new Date('2026-03-10T02:00:00.000Z')
+      const techUser = await tx.user.create({
+        data: {
+          email: `crew-${suffix}@example.test`,
+          name: 'Ahmad Rahman',
+          role: 'TECHNICIAN',
+          passwordHash: 'placeholder-not-a-real-hash',
+        },
+      })
+      const tech = await tx.technician.create({
+        data: { userId: techUser.id, employeeNo: `crew-${suffix}` },
+      })
 
-      // Reported two hours ago with a target that ran out an hour ago: breached now, still running at
-      // yesterday's clock. That is the only shape where the direction can be read off one row.
       await tx.job.create({
         data: {
-          number: `BOARD-SLA-${testSuffix()}`,
+          number: `BOARD-LEFT-${suffix}`,
+          jobTypeId: jobType.id,
+          customerId: customer.id,
+          siteId: site.id,
+          status: 'DISPATCHED',
+          priority: 'P3',
+          scheduledStart: at,
+          technicians: { create: { technicianId: tech.id, isLead: true } },
+          statusHistory: {
+            create: { fromStatus: 'SCHEDULED', toStatus: 'DISPATCHED', changedAt: dispatchedAt },
+          },
+        },
+      })
+      await tx.job.create({
+        data: {
+          number: `BOARD-SAME-SITE-${suffix}`,
           jobTypeId: jobType.id,
           customerId: customer.id,
           siteId: site.id,
           status: 'SCHEDULED',
-          priority: 'P2',
-          reportedAt: new Date(now.getTime() - 2 * 3_600_000),
-          slaResponseDue: new Date(now.getTime() - 3_600_000),
+          priority: 'P3',
+          scheduledStart: new Date(at.getTime() + 3_600_000),
+          technicians: { create: { technicianId: tech.id } },
+        },
+      })
+
+      const secondSite = await tx.site.create({
+        data: { customerId: customer.id, name: `Board second ${suffix}` },
+      })
+      await tx.job.create({
+        data: {
+          number: `BOARD-ONSITE-${suffix}`,
+          jobTypeId: jobType.id,
+          customerId: customer.id,
+          siteId: secondSite.id,
+          status: 'IN_PROGRESS',
+          priority: 'P3',
+          scheduledStart: at,
+          onSiteAt,
+          technicians: { create: { technicianId: tech.id } },
         },
       })
 
       const board = await dashboardSummary(context, tx, now)
+      const here = board.board.find((entry) => entry.siteId === site.id)
+      expect(here?.jobs.map((job) => job.number)).toEqual(
+        expect.arrayContaining([`BOARD-LEFT-${suffix}`, `BOARD-SAME-SITE-${suffix}`]),
+      )
+      // One technician on two jobs is one avatar.
+      expect(here?.crew).toHaveLength(1)
+      expect(here?.crew[0]).toEqual(
+        expect.objectContaining({ name: 'Ahmad Rahman', initials: 'AR', isLead: true }),
+      )
+      // Dispatched beats scheduled: the crew has left.
+      expect(here?.travel.kind).toBe('left')
+      expect(here?.travel.at.getTime()).toBe(dispatchedAt.getTime())
 
-      // Due an hour ago, so breached now; at yesterday's clock the deadline was 25 hours away, so it
-      // was not. The comparison is the same rows read at a different instant.
-      expect(board.slaBreached).toBeGreaterThanOrEqual(1)
-      expect(board.sinceYesterday.slaBreached).toBeGreaterThanOrEqual(1)
+      const there = board.board.find((entry) => entry.siteId === secondSite.id)
+      expect(there?.travel.kind).toBe('on-site')
+      expect(there?.travel.at.getTime()).toBe(onSiteAt.getTime())
+    })
+  })
+
+  it('puts a job nobody is assigned to in the rail, not on a site card', async () => {
+    await inRolledBack(async (tx) => {
+      const context = await dispatcher(tx)
+      const { customer, site, jobType } = await jobFixtures(tx)
+      const suffix = testSuffix()
+      const now = new Date('2026-03-10T02:00:00.000Z')
+      const at = new Date('2026-03-10T03:00:00.000Z')
+
+      const number = `BOARD-NOBODY-${suffix}`
+      await tx.job.create({
+        data: {
+          number,
+          jobTypeId: jobType.id,
+          customerId: customer.id,
+          siteId: site.id,
+          status: 'SCHEDULED',
+          priority: 'P3',
+          scheduledStart: at,
+        },
+      })
+
+      const board = await dashboardSummary(context, tx, now)
+      expect(board.unassigned.map((job) => job.number)).toContain(number)
+      expect(board.board.find((entry) => entry.siteId === site.id)).toBeUndefined()
+      expect(board.summary.unassigned).toBeGreaterThanOrEqual(1)
     })
   })
 

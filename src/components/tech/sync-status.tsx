@@ -30,8 +30,8 @@ export function SyncStatus() {
   // technician can act on, and a Retry button would just fail again.
   if (sessionExpired) {
     return (
-      <p className="flex items-center gap-2 text-xs text-hivis">
-        <span className="inline-block h-2 w-2 rounded-full bg-hivis" aria-hidden />
+      <p className="flex items-center gap-2 text-xs text-signal-bright">
+        <span className="inline-block h-2 w-2 rounded-full bg-signal-bright" aria-hidden />
         <span>Session ended</span>
         <Link href="/m/login" className="underline underline-offset-2">
           Sign in again
@@ -53,8 +53,8 @@ export function SyncStatus() {
     // "Waiting to upload" reads as "until you do something". Where the browser can wake the worker
     // on its own, say so — that is what actually happens once the tablet is in a bag.
     return (
-      <p className="flex items-center gap-2 text-xs text-hivis">
-        <span className="inline-block h-2 w-2 rounded-full bg-hivis" aria-hidden />
+      <p className="flex items-center gap-2 text-xs text-signal-bright">
+        <span className="inline-block h-2 w-2 rounded-full bg-signal-bright" aria-hidden />
         <span>
           {pending} report{pending === 1 ? '' : 's'}{' '}
           {autoUploads ? 'will upload when signal returns' : 'waiting to upload'}
@@ -68,8 +68,8 @@ export function SyncStatus() {
 
   if (!online || error) {
     return (
-      <p className="flex items-center gap-2 text-xs text-hivis">
-        <span className="inline-block h-2 w-2 rounded-full bg-hivis" aria-hidden />
+      <p className="flex items-center gap-2 text-xs text-signal-bright">
+        <span className="inline-block h-2 w-2 rounded-full bg-signal-bright" aria-hidden />
         <span>{stamp ? `Offline · saved ${stamp}` : 'Offline · nothing saved yet'}</span>
         <button
           type="button"

@@ -3,7 +3,6 @@ import type { Role } from '@prisma/client'
 import { ForbiddenError, NotFoundError, RuleError } from '@/server/auth/errors'
 import type { AuthContext } from '@/server/auth/types'
 import {
-  convertTicketToJobs,
   createJob,
   getJob,
   listJobs,
@@ -11,13 +10,12 @@ import {
   transitionJob,
   updateJob,
 } from '@/server/jobs/jobs'
-import { createTicket, triageTicket } from '@/server/tickets/tickets'
 import { craneFixtures, inRolledBackTx, testSuffix, type Tx } from './helpers'
 
 /**
  * Jobs against the real database, inside a transaction that always rolls back.
  *
- * The interesting rules are the ones that cannot be seen in the SQL: the numbering, the SLA snapshot
+ * The interesting rules are the ones that cannot be seen in the SQL: the numbering
  * taken at creation, the history row written with every move, the stamp that is never overwritten,
  * and the refusal to file a job against somebody else's crane or two sites at once.
  */
@@ -61,7 +59,7 @@ function jobInput(base: { customer: { id: string }; jobType: { id: string } }, o
 }
 
 describe('creating a job', () => {
-  it('allocates a number, starts in NEW, snapshots the SLA and writes history plus audit', async () => {
+  it('allocates a number, starts in NEW and writes history plus audit', async () => {
     await inRolledBackTx(async (tx) => {
       const dispatcher = await makeUser(tx, 'DISPATCHER')
       const base = await craneFixtures(tx)
@@ -76,8 +74,6 @@ describe('creating a job', () => {
       expect(job.status).toBe('NEW')
       expect(job.site?.id).toBe(base.site.id)
       expect(job.cranes.map((crane) => crane.id)).toEqual([base.crane.id])
-      expect(job.sla.response.dueAt).not.toBeNull()
-      expect(job.sla.resolution.dueAt).not.toBeNull()
 
       const history = await tx.jobStatusHistory.findMany({ where: { jobId: job.id } })
       expect(history).toHaveLength(1)
@@ -207,7 +203,6 @@ describe('moving a job', () => {
       const triaged = await transitionJob(contextFor(dispatcher), job.id, { status: 'TRIAGED' }, tx)
       expect(triaged.status).toBe('TRIAGED')
       expect(triaged.respondedAt).not.toBeNull()
-      expect(triaged.sla.response.state).toBe('met')
 
       const history = await tx.jobStatusHistory.findMany({
         where: { jobId: job.id },
@@ -315,87 +310,6 @@ describe('moving a job', () => {
       await expect(
         transitionJob(contextFor(storekeeper), job.id, { status: 'TRIAGED' }, tx),
       ).rejects.toBeInstanceOf(ForbiddenError)
-    })
-  })
-})
-
-describe('converting a ticket', () => {
-  it('creates the jobs, links them and marks the ticket CONVERTED', async () => {
-    await inRolledBackTx(async (tx) => {
-      const dispatcher = await makeUser(tx, 'DISPATCHER')
-      const base = await craneFixtures(tx)
-      const context = contextFor(dispatcher)
-
-      const ticket = await createTicket(
-        context,
-        {
-          source: 'PHONE',
-          customerId: base.customer.id,
-          craneId: base.crane.id,
-          description: 'Brake slipping under load.',
-          priority: 'P2',
-        },
-        tx,
-      )
-      await triageTicket(context, ticket.id, { status: 'TRIAGED', priority: 'P2' }, tx)
-
-      const jobs = await convertTicketToJobs(
-        context,
-        ticket.id,
-        {
-          jobs: [
-            { jobTypeId: base.jobType.id, priority: 'P2', description: 'Replace brake lining.' },
-            { jobTypeId: base.jobType.id, priority: 'P3', description: 'Load test after repair.' },
-          ],
-        },
-        tx,
-      )
-
-      expect(jobs).toHaveLength(2)
-      for (const job of jobs) {
-        expect(job.ticket?.id).toBe(ticket.id)
-        expect(job.site?.id).toBe(base.site.id)
-        expect(job.cranes.map((crane) => crane.id)).toEqual([base.crane.id])
-        expect(job.reportedAt?.getTime()).toBe(ticket.reportedAt.getTime())
-      }
-
-      const updated = await tx.ticket.findUniqueOrThrow({
-        where: { id: ticket.id },
-        select: { status: true, closedAt: true },
-      })
-      expect(updated.status).toBe('CONVERTED')
-      expect(updated.closedAt).not.toBeNull()
-
-      await expect(
-        convertTicketToJobs(context, ticket.id, { jobs: [{ jobTypeId: base.jobType.id }] }, tx),
-      ).rejects.toBeInstanceOf(RuleError)
-    })
-  })
-
-  it('refuses a closed ticket', async () => {
-    await inRolledBackTx(async (tx) => {
-      const dispatcher = await makeUser(tx, 'DISPATCHER')
-      const base = await craneFixtures(tx)
-      const context = contextFor(dispatcher)
-
-      const ticket = await createTicket(
-        context,
-        {
-          source: 'PHONE',
-          customerId: base.customer.id,
-          craneId: base.crane.id,
-          description: 'Nothing to do after all.',
-        },
-        tx,
-      )
-      await tx.ticket.update({
-        where: { id: ticket.id },
-        data: { status: 'CLOSED', closedAt: new Date() },
-      })
-
-      await expect(
-        convertTicketToJobs(context, ticket.id, { jobs: [{ jobTypeId: base.jobType.id }] }, tx),
-      ).rejects.toBeInstanceOf(RuleError)
     })
   })
 })

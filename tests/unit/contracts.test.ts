@@ -3,13 +3,12 @@ import {
   contractCoversCranes,
   createContractSchema,
   renewalState,
-  slaOverridesFrom,
 } from '@/lib/validation/contracts'
 
 /**
  * The contract schema is the trust boundary for the contract form (CLAUDE.md rule 9). The cases that
- * matter are the ones a browser actually sends: blank optional boxes, one half of an SLA pair, and a
- * repeated checkbox name that collapses to a bare string when only one crane is ticked.
+ * matter are the ones a browser actually sends: blank optional boxes, a date pair in the wrong order,
+ * and a repeated checkbox name that collapses to a bare string when only one crane is ticked.
  */
 
 const base = {
@@ -20,14 +19,6 @@ const base = {
   renewalDate: '',
   includedVisits: '',
   scopeNotes: '',
-  slaP1Response: '',
-  slaP1Resolution: '',
-  slaP2Response: '',
-  slaP2Resolution: '',
-  slaP3Response: '',
-  slaP3Resolution: '',
-  slaP4Response: '',
-  slaP4Resolution: '',
 }
 
 function parse(overrides: Record<string, unknown> = {}) {
@@ -66,20 +57,6 @@ describe('createContractSchema', () => {
     expect(result.error.issues[0]?.path).toEqual(['endDate'])
   })
 
-  it('refuses half an SLA pair', () => {
-    const result = parse({ slaP1Response: '30' })
-    expect(result.success).toBe(false)
-    if (result.success) return
-    expect(result.error.issues[0]?.path).toEqual(['slaP1Response'])
-  })
-
-  it('refuses a resolution quicker than the response', () => {
-    const result = parse({ slaP1Response: '240', slaP1Resolution: '30' })
-    expect(result.success).toBe(false)
-    if (result.success) return
-    expect(result.error.issues[0]?.path).toEqual(['slaP1Resolution'])
-  })
-
   it('dedupes repeated checkbox values', () => {
     const result = parse({ coveredCraneIds: ['crane-a', 'crane-a', ' crane-b '] })
     expect(result.success).toBe(true)
@@ -92,22 +69,6 @@ describe('createContractSchema', () => {
     expect(result.success).toBe(true)
     if (!result.success) return
     expect(result.data.coveredCraneIds).toEqual(['crane-a'])
-  })
-})
-
-describe('slaOverridesFrom', () => {
-  it('keeps only the priorities filled in on both sides', () => {
-    const result = parse({
-      slaP1Response: '30',
-      slaP1Resolution: '240',
-      slaP3Response: '480',
-      slaP3Resolution: '2880',
-    })
-    if (!result.success) throw new Error('expected a valid contract')
-    expect(slaOverridesFrom(result.data)).toEqual({
-      P1: { responseMinutes: 30, resolutionMinutes: 240 },
-      P3: { responseMinutes: 480, resolutionMinutes: 2880 },
-    })
   })
 })
 

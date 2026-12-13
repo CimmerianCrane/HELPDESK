@@ -10,8 +10,8 @@ export const dynamic = 'force-dynamic'
 /**
  * Public. The only page outside the sign-in flow that does not require an account.
  *
- * It wears the same chrome as the login screen — charcoal ground, hazard band, the mark — because
- * it is the same first impression. It sits on `bg-anchor`, so every piece of text here takes an
+ * It wears the same chrome as the login screen — Harbour ink ground, the signal rule, the mark —
+ * because it is the same first impression. It sits on `bg-anchor`, so every piece of text here takes an
  * `on-anchor` tone; `text-ink` on this ground is 1:1 and renders the page blank.
  */
 export default async function HomePage() {
@@ -19,7 +19,7 @@ export default async function HomePage() {
 
   return (
     <main className="flex min-h-screen flex-col bg-anchor">
-      <div className="hazard-band h-3 shrink-0" aria-hidden />
+      <div className="h-[3px] shrink-0 bg-signal" aria-hidden />
 
       <div className="flex flex-1 items-center justify-center px-6 py-16">
         <div className="w-full max-w-xl">
@@ -54,7 +54,7 @@ export default async function HomePage() {
                 Signed in as {context.name} ({ROLE_LABELS[context.role]}).{' '}
                 <Link
                   href="/dashboard"
-                  className="font-medium text-on-anchor underline underline-offset-4 hover:text-hivis"
+                  className="font-medium text-on-anchor underline underline-offset-4 hover:text-signal-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-bright"
                 >
                   Go to the dashboard
                 </Link>
@@ -62,7 +62,7 @@ export default async function HomePage() {
             ) : (
               <Link
                 href="/login"
-                className="inline-block rounded-md bg-hivis px-6 py-3 font-semibold text-ink hover:bg-hivis/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-anchor"
+                className="inline-block rounded-md bg-signal px-6 py-3 font-semibold text-white hover:bg-signal/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-anchor"
               >
                 Sign in
               </Link>

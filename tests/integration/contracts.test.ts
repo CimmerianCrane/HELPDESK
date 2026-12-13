@@ -10,15 +10,14 @@ import {
   updateContract,
 } from '@/server/contracts/contracts'
 import { createJob } from '@/server/jobs/jobs'
-import { resolveSlaTargets } from '@/server/sla/sla'
 import { craneFixtures, inRolledBackTx, testSuffix, type Tx } from './helpers'
 
 /**
  * Contracts against the real database, inside a transaction that always rolls back (slice 29).
  *
- * What a screen cannot show: that the negotiated targets are written as `SlaPolicy` rows carrying the
- * contract's id, that a job raised after an override snapshots those numbers, and that a contract can
- * only cover this customer's cranes.
+ * What a screen cannot show: that a job raised while an agreement covers it records the contract,
+ * that a contract can only cover this customer's cranes, that retiring keeps the row for the jobs
+ * that name it, and who may read and write one.
  */
 
 function contextFor(
@@ -59,52 +58,17 @@ function contractInput(overrides: Record<string, unknown> = {}) {
     includedVisits: '',
     scopeNotes: '',
     coveredCraneIds: '',
-    slaP1Response: '',
-    slaP1Resolution: '',
-    slaP2Response: '',
-    slaP2Resolution: '',
-    slaP3Response: '',
-    slaP3Resolution: '',
-    slaP4Response: '',
-    slaP4Resolution: '',
     ...overrides,
   }
 }
 
 describe('contracts', () => {
-  it('stores the negotiated targets as SlaPolicy rows for the contract', async () => {
+  it('records the contract an agreement covers a job with', async () => {
     await inRolledBackTx(async (tx) => {
       const admin = contextFor(await makeUser(tx, 'ADMIN'))
       const base = await craneFixtures(tx)
 
-      const contract = await createContract(
-        admin,
-        base.customer.id,
-        contractInput({ slaP1Response: '15', slaP1Resolution: '60' }),
-        tx,
-      )
-      expect(contract.targets).toEqual({ P1: { responseMinutes: 15, resolutionMinutes: 60 } })
-
-      const rows = await tx.slaPolicy.findMany({ where: { contractId: contract.id } })
-      expect(rows).toHaveLength(1)
-      expect(rows[0]).toMatchObject({ priority: 'P1', responseMinutes: 15, resolutionMinutes: 60 })
-
-      const [listed] = await listCustomerContracts(admin, base.customer.id, tx)
-      expect(listed?.targets).toEqual(contract.targets)
-    })
-  })
-
-  it('snapshots the contract’s targets onto a new job, and clears them when the pair is blanked', async () => {
-    await inRolledBackTx(async (tx) => {
-      const admin = contextFor(await makeUser(tx, 'ADMIN'))
-      const base = await craneFixtures(tx)
-
-      const contract = await createContract(
-        admin,
-        base.customer.id,
-        contractInput({ slaP1Response: '15', slaP1Resolution: '60' }),
-        tx,
-      )
+      const contract = await createContract(admin, base.customer.id, contractInput(), tx)
 
       const job = await createJob(
         admin,
@@ -118,19 +82,9 @@ describe('contracts', () => {
       )
       const stored = await tx.job.findUniqueOrThrow({
         where: { id: job.id },
-        select: { contractId: true, reportedAt: true, slaResponseDue: true, slaResolveDue: true },
+        select: { contractId: true },
       })
-      const reportedAt = stored.reportedAt!.getTime()
       expect(stored.contractId).toBe(contract.id)
-      expect(stored.slaResponseDue!.getTime() - reportedAt).toBe(15 * 60_000)
-      expect(stored.slaResolveDue!.getTime() - reportedAt).toBe(60 * 60_000)
-
-      // Blanking the pair removes the row rather than zeroing it, so the company-wide target applies.
-      await updateContract(admin, base.customer.id, contract.id, contractInput(), tx)
-      expect(await tx.slaPolicy.count({ where: { contractId: contract.id } })).toBe(0)
-      expect(await resolveSlaTargets('P1', contract.id, tx)).toEqual(
-        await resolveSlaTargets('P1', null, tx),
-      )
     })
   })
 
@@ -151,11 +105,7 @@ describe('contracts', () => {
       const contract = await createContract(
         admin,
         base.customer.id,
-        contractInput({
-          coveredCraneIds: [base.crane.id],
-          slaP1Response: '15',
-          slaP1Resolution: '60',
-        }),
+        contractInput({ coveredCraneIds: [base.crane.id] }),
         tx,
       )
 
@@ -207,28 +157,25 @@ describe('contracts', () => {
     })
   })
 
-  it('retires rather than deletes, so the targets stay on record', async () => {
+  it('retires rather than deletes, so a job that names it still resolves', async () => {
     await inRolledBackTx(async (tx) => {
       const admin = contextFor(await makeUser(tx, 'ADMIN'))
       const base = await craneFixtures(tx)
-      const contract = await createContract(
-        admin,
-        base.customer.id,
-        contractInput({ slaP1Response: '15', slaP1Resolution: '60' }),
-        tx,
-      )
+      const contract = await createContract(admin, base.customer.id, contractInput(), tx)
 
       await retireContract(admin, base.customer.id, contract.id, tx)
 
       expect(await listCustomerContracts(admin, base.customer.id, tx)).toEqual([])
-      expect(await tx.slaPolicy.count({ where: { contractId: contract.id } })).toBe(1)
+      expect(await tx.contract.findUniqueOrThrow({ where: { id: contract.id } })).toMatchObject({
+        deletedAt: expect.any(Date),
+      })
       await expect(
         updateContract(admin, base.customer.id, contract.id, contractInput(), tx),
       ).rejects.toBeInstanceOf(NotFoundError)
     })
   })
 
-  it('lets finance read a contract but nobody but an administrator write one', async () => {
+  it('lets finance read a contract and dispatch write one, but nobody else', async () => {
     await inRolledBackTx(async (tx) => {
       const admin = contextFor(await makeUser(tx, 'ADMIN'))
       const finance = contextFor(await makeUser(tx, 'FINANCE'))
@@ -237,7 +184,11 @@ describe('contracts', () => {
 
       expect(await listCustomerContracts(finance, base.customer.id, tx)).toHaveLength(1)
 
-      for (const role of ['DISPATCHER', 'TECHNICIAN', 'STOREKEEPER', 'FINANCE'] as const) {
+      expect(
+        await createContract(contextFor(await makeUser(tx, 'DISPATCHER')), base.customer.id, contractInput(), tx),
+      ).toBeTruthy()
+
+      for (const role of ['TECHNICIAN', 'STOREKEEPER', 'FINANCE'] as const) {
         const context = contextFor(await makeUser(tx, role))
         await expect(
           createContract(context, base.customer.id, contractInput(), tx),

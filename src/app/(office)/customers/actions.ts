@@ -130,7 +130,7 @@ export async function archiveContactAction(
 /**
  * Contracts belong to the customer they were agreed with, so they are created and edited here and
  * never through a screen that would have to name a customer id. `formValues` rather than the nested
- * variant: the SLA fields are flat and the crane checkboxes are a repeated name.
+ * variant: the date fields are flat and the crane checkboxes are a repeated name.
  */
 export async function createContractAction(
   customerId: string,

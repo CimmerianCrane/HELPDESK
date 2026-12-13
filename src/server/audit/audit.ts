@@ -193,8 +193,6 @@ export const AUDIT_ENTITIES = [
   'Crane',
   'CraneSchedule',
   'ComplianceRule',
-  'SlaPolicy',
-  'Ticket',
   'Job',
   'Report',
   'Finding',
@@ -227,15 +225,10 @@ export interface AuditEntityLabel {
 const ENTITY_HREFS: Record<string, (id: string) => string> = {
   // Schedules have no page of their own; the crane is where they live and where they are read.
   CraneSchedule: () => '/schedules',
-  // Rules have one screen; it lists them all, so the id need not appear in the link.
-  ComplianceRule: () => '/admin/compliance',
-  // The SLA screen edits the company-wide rows; a contract's targets are read on its customer page.
-  SlaPolicy: () => '/admin/sla',
   Job: (id) => `/jobs/${id}`,
   Crane: (id) => `/cranes/${id}`,
   Customer: (id) => `/customers/${id}`,
   Site: (id) => `/sites/${id}`,
-  Ticket: (id) => `/tickets/${id}`,
   Report: (id) => `/reports/${id}`,
   Quote: (id) => `/quotes/${id}`,
   Invoice: (id) => `/invoices/${id}`,
@@ -271,7 +264,6 @@ export async function auditEntityLabels(
     cranes,
     customers,
     sites,
-    tickets,
     reports,
     users,
     rules,
@@ -284,7 +276,6 @@ export async function auditEntityLabels(
     resources,
     stockTakes,
     contracts,
-    slaPolicies,
   ] =
     await Promise.all([
     present('Job')
@@ -304,12 +295,6 @@ export async function auditEntityLabels(
       : [],
     present('Site')
       ? client.site.findMany({ where: { id: { in: idsFor('Site') } }, select: { id: true, name: true } })
-      : [],
-    present('Ticket')
-      ? client.ticket.findMany({
-          where: { id: { in: idsFor('Ticket') } },
-          select: { id: true, number: true },
-        })
       : [],
     present('Report')
       ? client.report.findMany({
@@ -385,13 +370,6 @@ export async function auditEntityLabels(
           select: { id: true, type: true, reference: true, customerId: true },
         })
       : [],
-    // An SLA panel has no page of its own; a row is named by the priority it holds.
-    present('SlaPolicy')
-      ? client.slaPolicy.findMany({
-          where: { id: { in: idsFor('SlaPolicy') } },
-          select: { id: true, priority: true },
-        })
-      : [],
   ])
 
   // A notification is not fetched: its label is its title, which is the thing the reader recognises,
@@ -417,7 +395,6 @@ export async function auditEntityLabels(
   for (const row of cranes) put('Crane', row.id, row.assetTag)
   for (const row of customers) put('Customer', row.id, row.legalName)
   for (const row of sites) put('Site', row.id, row.name)
-  for (const row of tickets) put('Ticket', row.id, row.number)
   // An unissued report has no number yet; its job is the only useful handle it has.
   for (const row of reports) put('Report', row.id, row.documentNumber ?? 'Draft report')
   for (const row of users) put('User', row.id, row.name)
@@ -431,7 +408,6 @@ export async function auditEntityLabels(
   for (const row of resources) {
     put('Resource', row.id, row.serialNumber ? `${row.name} (${row.serialNumber})` : row.name)
   }
-  for (const row of slaPolicies) put('SlaPolicy', row.id, `Company-wide ${row.priority} target`)
   for (const row of notifications) put('Notification', row.id, row.title)
   for (const row of contracts) {
     labels.set(`Contract:${row.id}`, {

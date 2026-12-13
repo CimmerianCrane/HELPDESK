@@ -1,14 +1,11 @@
-import type { ContractType, Priority, Prisma } from '@prisma/client'
+import type { ContractType, Prisma } from '@prisma/client'
 import { db, type Tx } from '@/lib/db'
 import {
   createContractSchema,
   renewalState,
   RENEWAL_WINDOW_DAYS,
-  slaOverridesFrom,
   updateContractSchema,
-  type ContractInput,
   type RenewalState,
-  type SlaTarget,
 } from '@/lib/validation/contracts'
 import { parseInput } from '@/lib/validation/parse'
 import { withAudit } from '@/server/audit/audit'
@@ -20,14 +17,9 @@ import type { AuthContext } from '@/server/auth/types'
 /**
  * A customer's contracts (brief §5, §8; Phase 4, slice 29).
  *
- * The contract is where the per-customer SLA numbers live. They are written as `SlaPolicy` rows
- * carrying the contract's id — the table `resolveSlaTargets` already reads at job creation — rather
- * than into `Contract.slaOverrides`, which stays unused: two records of the same negotiated number
- * can only disagree, and a job snapshots its deadline from whichever one it read.
- *
- * Reads follow the customer (`customer.read`), writes are `sla.manage`: a contract is an agreed
- * target, and the capability that has guarded targets since Phase 1 is the one that should guard
- * these. A contract is retired, never deleted, because jobs and tickets keep naming it.
+ * A contract records the agreed term, what it covers and when it renews; the customers list shows
+ * the renewals coming up. Reads follow the customer (`customer.read`) and so do writes: a contract is
+ * part of the customer's record. It is retired, never deleted, because jobs keep naming it.
  */
 
 export interface ContractSummary {
@@ -41,8 +33,6 @@ export interface ContractSummary {
   includedVisits: number | null
   scopeNotes: string | null
   coveredCranes: Array<{ id: string; assetTag: string }>
-  /** Only the priorities this contract overrides; anything absent follows the company-wide row. */
-  targets: Partial<Record<Priority, SlaTarget>>
 }
 
 const contractSelect = {
@@ -62,13 +52,8 @@ const contractSelect = {
 } satisfies Prisma.ContractSelect
 
 type ContractRow = Prisma.ContractGetPayload<{ select: typeof contractSelect }>
-type Targets = Partial<Record<Priority, SlaTarget>>
 
-function toSummary(
-  row: ContractRow,
-  targets: Targets,
-  now: Date = new Date(),
-): ContractSummary {
+function toSummary(row: ContractRow, now: Date = new Date()): ContractSummary {
   return {
     id: row.id,
     type: row.type,
@@ -80,11 +65,10 @@ function toSummary(
     includedVisits: row.includedVisits,
     scopeNotes: row.scopeNotes,
     coveredCranes: row.coveredCranes,
-    targets,
   }
 }
 
-function auditShape(row: ContractRow, targets: Targets) {
+function auditShape(row: ContractRow) {
   return {
     type: row.type,
     reference: row.reference,
@@ -94,7 +78,6 @@ function auditShape(row: ContractRow, targets: Targets) {
     includedVisits: row.includedVisits,
     scopeNotes: row.scopeNotes,
     coveredCranes: row.coveredCranes.map((crane) => crane.assetTag),
-    targets,
   }
 }
 
@@ -132,44 +115,6 @@ async function liveCraneIds(
     })
   }
   return rows.map((row) => row.id)
-}
-
-/** The contract's targets, replaced in one go: rows for blank priorities are removed, not zeroed. */
-async function writeTargets(client: Tx, contractId: string, input: ContractInput): Promise<void> {
-  await client.slaPolicy.deleteMany({ where: { contractId } })
-  const rows = (Object.entries(slaOverridesFrom(input)) as Array<[Priority, SlaTarget]>).map(
-    ([priority, target]) => ({
-      priority,
-      contractId,
-      responseMinutes: target.responseMinutes,
-      resolutionMinutes: target.resolutionMinutes,
-      isActive: true,
-    }),
-  )
-  if (rows.length > 0) await client.slaPolicy.createMany({ data: rows })
-}
-
-async function targetsFor(
-  client: Tx,
-  contractIds: readonly string[],
-): Promise<Map<string, Targets>> {
-  const byContract = new Map<string, Targets>()
-  if (contractIds.length === 0) return byContract
-
-  const rows = await client.slaPolicy.findMany({
-    where: { contractId: { in: [...contractIds] }, isActive: true },
-    select: { contractId: true, priority: true, responseMinutes: true, resolutionMinutes: true },
-  })
-  for (const row of rows) {
-    if (!row.contractId) continue
-    const targets = byContract.get(row.contractId) ?? {}
-    targets[row.priority] = {
-      responseMinutes: row.responseMinutes,
-      resolutionMinutes: row.resolutionMinutes,
-    }
-    byContract.set(row.contractId, targets)
-  }
-  return byContract
 }
 
 /** The one contract row a write is allowed to touch, or 404 if it is not this customer's. */
@@ -212,9 +157,7 @@ export async function listCustomerContracts(
     // in DESC).
     orderBy: [{ startDate: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
   })
-  const targets = await targetsFor(client, rows.map((row) => row.id))
-
-  return rows.map((row) => toSummary(row, targets.get(row.id) ?? {}, now))
+  return rows.map((row) => toSummary(row, now))
 }
 
 /** The cranes a contract may cover: this customer's live cranes the caller can see. */
@@ -320,7 +263,7 @@ export async function createContract(
   raw: unknown,
   client: Tx = db,
 ): Promise<ContractSummary> {
-  assertCan(context, 'sla.manage')
+  assertCan(context, 'customer.write')
   const input = parseInput(createContractSchema, raw)
 
   return withAudit(
@@ -343,16 +286,13 @@ export async function createContract(
         },
         select: contractSelect,
       })
-      await writeTargets(tx, row.id, input)
-
-      const targets = slaOverridesFrom(input)
       await log({
         entity: 'Contract',
         entityId: row.id,
         action: 'CREATE',
-        after: auditShape(row, targets),
+        after: auditShape(row),
       })
-      return toSummary(row, targets)
+      return toSummary(row)
     },
     client,
   )
@@ -365,7 +305,7 @@ export async function updateContract(
   raw: unknown,
   client: Tx = db,
 ): Promise<ContractSummary> {
-  assertCan(context, 'sla.manage')
+  assertCan(context, 'customer.write')
   const input = parseInput(updateContractSchema, raw)
 
   return withAudit(
@@ -373,7 +313,6 @@ export async function updateContract(
     async (tx, log) => {
       const before = await findContract(tx, context, customerId, contractId)
       const craneIds = await liveCraneIds(tx, context, customerId, input.coveredCraneIds)
-      const beforeTargets = (await targetsFor(tx, [before.id])).get(before.id) ?? {}
 
       const row = await tx.contract.update({
         where: { id: before.id },
@@ -389,26 +328,22 @@ export async function updateContract(
         },
         select: contractSelect,
       })
-      await writeTargets(tx, row.id, input)
-
-      const targets = slaOverridesFrom(input)
       await log({
         entity: 'Contract',
         entityId: row.id,
         action: 'UPDATE',
-        before: auditShape(before, beforeTargets),
-        after: auditShape(row, targets),
+        before: auditShape(before),
+        after: auditShape(row),
       })
-      return toSummary(row, targets)
+      return toSummary(row)
     },
     client,
   )
 }
 
 /**
- * Retire, never delete: jobs and tickets raised under this contract keep naming it. A retired
- * contract stops being picked for new jobs (`insertJob` filters `deletedAt: null`), so its SLA rows
- * are left in place as the record of what was agreed.
+ * Retire, never delete: jobs raised under this contract keep naming it, and a retired contract stops
+ * being picked for new jobs (`insertJob` filters `deletedAt: null`).
  */
 export async function retireContract(
   context: AuthContext,
@@ -416,13 +351,12 @@ export async function retireContract(
   contractId: string,
   client: Tx = db,
 ): Promise<void> {
-  assertCan(context, 'sla.manage')
+  assertCan(context, 'customer.write')
 
   await withAudit(
     context,
     async (tx, log) => {
       const before = await findContract(tx, context, customerId, contractId)
-      const beforeTargets = (await targetsFor(tx, [before.id])).get(before.id) ?? {}
 
       await tx.contract.update({
         where: { id: before.id },
@@ -432,7 +366,7 @@ export async function retireContract(
         entity: 'Contract',
         entityId: before.id,
         action: 'DELETE',
-        before: auditShape(before, beforeTargets),
+        before: auditShape(before),
       })
     },
     client,

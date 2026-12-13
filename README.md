@@ -5,22 +5,11 @@ documents. Replaces spreadsheets, WhatsApp threads and paper forms.
 
 - **Starting a fresh session?** [`KICKOFF.md`](KICKOFF.md) — where the build stands and what is left
 - Conventions, stack and rules that must never be violated: [`CLAUDE.md`](CLAUDE.md)
-- Architecture, screens and the phase plan: [`docs/PLAN.md`](docs/PLAN.md); the schema: [`docs/DATA-MODEL.md`](docs/DATA-MODEL.md)
-- Assumptions made where the brief was silent: [`docs/ASSUMPTIONS.md`](docs/ASSUMPTIONS.md)
+- The client brief, verbatim: [`docs/BRIEF.md`](docs/BRIEF.md)
+- The UI direction and its contrast rules: [`docs/UI-REVIEW.md`](docs/UI-REVIEW.md)
 
-**Status: slices 0–39 are built — all four phases complete** (see [`docs/SLICES.md`](docs/SLICES.md)). Phase 4: slice 29 gives a customer's
-**contracts** a screen on its customer page — type, reference, term, renewal, covered cranes and the
-response/resolution targets agreed — written as the contract-scoped SLA rows a new job already
-resolves; slice 30 makes the **company-wide SLA targets** editable at `/admin/sla` and puts every
-contract renewing or overdue in a board on `/customers`; and slice 32 puts **profitability** side by side with the invoices — revenue
-against parts cost per customer, contract and job type at `/reports/profitability`; slice 33 adds
-**technician utilisation** at `/reports/utilisation` — hours on the tools and on the road against the
-working hours available, from the job status history; and slice 34 adds the **calibration register** at
-`/calibrations` — the test weights, load cells, vans and tools the schedule books, with the date each
-one's calibration runs out and the certificate from the lab; and slice 35 orders the day's visits into a
-**round** on `/schedule` — which site is on the way to which; and the WhatsApp/SMS adapters, the
-Xero push and the notification inbox close it. What each slice added, and how to try it, is in
-[`docs/SLICES.md`](docs/SLICES.md).
+**Status: all four phases are built.** See [`KICKOFF.md`](KICKOFF.md) for what is left — it is
+operational work (SMTP, VAPID, the Play Store wrapper), not code.
 
 ---
 
@@ -105,7 +94,7 @@ another technician's jobs" is something you can check by signing in and looking.
 | `finance@cimmeriancrane.example` | Finance |
 
 The password is `cimmerian-dev-2026`, or whatever you set `SEED_PASSWORD` to. Customers do not get
-accounts; issued reports and certificates reach them by email.
+accounts, and nothing is emailed to them — reports and certificates are internal office records.
 
 > **These are development accounts.** The password is published in this repository, so the seed only
 > creates them when `DATABASE_URL` points at this machine. If you are using a hosted database — the
@@ -122,7 +111,7 @@ wherever the demo accounts are skipped, for the same reason:
 - **Monthly-service and annual-examination schedules**, staggered from overdue to months away
 - **30 completed jobs** across the job types, 10 of them with an approved, numbered report on the
   crane's timeline
-- **2 open P1 breakdown tickets**, one untriaged and one already triaged, both past their response target
+- **Live jobs for the next few days**, one of them a dispatched P1 breakdown
 - **40 parts** in the main store with stock movements, 9 of them below reorder level
 - the two technicians, six bookable resources and seven on-call shifts from the earlier slices
 
@@ -308,14 +297,19 @@ Environment variables to set in Vercel (Project → Settings → Environment Var
 DATABASE_URL, DIRECT_URL, AUTH_SECRET, APP_BASE_URL (your https URL),
 STORAGE_DRIVER=supabase, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
 SUPABASE_STORAGE_BUCKET=cimmerian-files, CRON_SECRET, EMAIL_DRIVER, EMAIL_FROM,
-SMS_DRIVER, WHATSAPP_DRIVER, DEFAULT_TIMEZONE, DEFAULT_CURRENCY, DEFAULT_GST_RATE
+DEFAULT_TIMEZONE, DEFAULT_CURRENCY, DEFAULT_GST_RATE
 ```
+
+**Email** needs `EMAIL_DRIVER=smtp` plus `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` and `SMTP_PASSWORD`
+(any relay: SES, SendGrid, Postmark, a company mail server). It carries staff P1 alerts and technician
+dispatches only — nothing is emailed to customers. With the default `EMAIL_DRIVER=console` nothing is
+sent in production, and the send is reported as failed rather than silently marked as delivered.
 
 Then:
 
 1. `npm run db:deploy` from your machine once, to apply migrations to the production database. The
    build does not migrate; keep it that way, so a deploy cannot half-apply a schema change.
-2. `npm run seed` against the same database, for the settings, job types, templates and SLA policies.
+2. `npm run seed` against the same database, for the settings, job types and templates.
    It skips the demo accounts and demo book wherever the database is not on this machine — that is
    the guard working, not a failure.
 3. `npm run admin:create` — there is no other way in. `/admin/users` needs an admin to sign in first,
@@ -362,8 +356,3 @@ skips the demo accounts by design — set `SEED_DEMO_USERS=true` if you really w
 **You were signed out without asking** — an administrator reset your password. That ends every
 session opened before the reset, including yours if you did it yourself.
 
-## What each slice added
-
-Every slice from 0 to 38, with how to try it, is in [`docs/SLICES.md`](docs/SLICES.md).
-Slices 39+ are recorded in [`KICKOFF.md`](KICKOFF.md) and [`docs/HISTORY.md`](docs/HISTORY.md); the
-tablet app (40–45) is planned in [`docs/PLAN-TABLET-APP.md`](docs/PLAN-TABLET-APP.md).

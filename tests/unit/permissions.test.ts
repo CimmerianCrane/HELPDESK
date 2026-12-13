@@ -4,7 +4,6 @@ import {
   CAPABILITIES,
   ROLE_CAPABILITIES,
   can,
-  capabilitiesFor,
   type Capability,
 } from '@/server/auth/permissions'
 
@@ -67,24 +66,7 @@ describe('the permission map', () => {
   it('does not let a technician approve their own work', () => {
     expect(can('TECHNICIAN', 'report.approve')).toBe(false)
     expect(can('TECHNICIAN', 'report.amend')).toBe(false)
-    expect(can('TECHNICIAN', 'job.approve')).toBe(false)
     expect(can('TECHNICIAN', 'job.bump')).toBe(false)
-  })
-
-  it('lets a technician raise a ticket and see their own, but never triage the queue', () => {
-    // The row-level half of this — that "their own" really means only their own — is proven against
-    // the database in tests/integration/tickets.test.ts.
-    expect(can('TECHNICIAN', 'ticket.create')).toBe(true)
-    expect(can('TECHNICIAN', 'ticket.read')).toBe(true)
-    expect(can('TECHNICIAN', 'ticket.triage')).toBe(false)
-    expect(can('TECHNICIAN', 'ticket.assign')).toBe(false)
-  })
-
-  it('is the dispatcher who owns the intake board', () => {
-    expect(can('DISPATCHER', 'ticket.read')).toBe(true)
-    expect(can('DISPATCHER', 'ticket.create')).toBe(true)
-    expect(can('DISPATCHER', 'ticket.triage')).toBe(true)
-    expect(can('FINANCE', 'ticket.read')).toBe(false)
   })
 
   it('does not let a technician see another customer or change the register', () => {
@@ -95,7 +77,7 @@ describe('the permission map', () => {
   })
 
   it('keeps administration away from every non-admin role', () => {
-    for (const capability of ['user.manage', 'settings.manage', 'audit.read'] as Capability[]) {
+    for (const capability of ['user.manage', 'audit.read'] as Capability[]) {
       for (const role of ROLES.filter((r) => r !== 'ADMIN')) {
         expect(can(role, capability), `${role} should not hold ${capability}`).toBe(false)
       }
@@ -106,10 +88,8 @@ describe('the permission map', () => {
     expect(can('DISPATCHER', 'job.read.all')).toBe(true)
     expect(can('DISPATCHER', 'job.schedule')).toBe(true)
     expect(can('DISPATCHER', 'user.manage')).toBe(false)
-    expect(can('DISPATCHER', 'settings.manage')).toBe(false)
     expect(can('DISPATCHER', 'audit.read')).toBe(false)
     expect(can('DISPATCHER', 'invoice.write')).toBe(false)
-    expect(can('DISPATCHER', 'pricing.approve')).toBe(false)
     expect(can('DISPATCHER', 'stocktake.approve')).toBe(false)
   })
 
@@ -158,7 +138,6 @@ describe('the permission map', () => {
 
   it('keeps finance read-mostly', () => {
     expect(can('FINANCE', 'invoice.write')).toBe(true)
-    expect(can('FINANCE', 'pricing.approve')).toBe(true)
     expect(can('FINANCE', 'report.financial')).toBe(true)
     expect(can('FINANCE', 'job.create')).toBe(false)
     expect(can('FINANCE', 'job.schedule')).toBe(false)
@@ -169,7 +148,7 @@ describe('the permission map', () => {
 
   it('gives every role something to do', () => {
     for (const role of ROLES) {
-      expect(capabilitiesFor(role).length, `${role} holds nothing`).toBeGreaterThan(0)
+      expect(ROLE_CAPABILITIES[role].length, `${role} holds nothing`).toBeGreaterThan(0)
     }
   })
 })

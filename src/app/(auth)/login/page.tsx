@@ -9,8 +9,8 @@ export const metadata: Metadata = { title: 'Sign in — Cimmerian Crane Services
 export const dynamic = 'force-dynamic'
 
 /**
- * The first screen anyone sees, so it wears the product's own face: the charcoal chrome with the
- * hazard band across the top, the crane mark, and the sign-in card as the one white sheet on it.
+ * The first screen anyone sees, so it wears the product's own face: the ink chrome with a 3px
+ * signal rule across the top, the crane mark, and the sign-in card as the one white sheet on it.
  */
 export default async function LoginPage({
   searchParams,
@@ -28,7 +28,7 @@ export default async function LoginPage({
 
   return (
     <main className="flex min-h-screen flex-col bg-anchor">
-      <div className="hazard-band h-3 shrink-0" aria-hidden />
+      <div className="h-[3px] shrink-0 bg-signal" aria-hidden />
 
       <div className="flex flex-1 items-center justify-center px-4 py-12">
         <div className="w-full max-w-sm">

@@ -65,13 +65,13 @@ test('the report form is two columns and the submit bar clears the nav', async (
   let found = false
   for (const href of jobHrefs) {
     await page.goto(href)
-    if (await page.getByRole('link', { name: 'Fill report' }).count()) {
+    if (await page.locator('a[href*="/report?crane="]').count()) {
       found = true
       break
     }
   }
   test.skip(!found, 'No seeded job for this technician has a fillable report.')
-  await page.getByRole('link', { name: 'Fill report' }).click()
+  await page.locator('a[href*="/report?crane="]').first().click()
   // The draft is read out of Dexie before the form renders.
   await expect(page.getByRole('heading', { name: 'Photos' })).toBeVisible()
 

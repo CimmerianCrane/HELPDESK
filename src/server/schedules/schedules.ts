@@ -164,8 +164,8 @@ const BUCKET_ORDER: readonly DueBucket[] = ['overdue', '30', '60', '90', 'later'
 /**
  * Every schedule the caller may see, soonest due first.
  *
- * Sorting and bucketing happen in JavaScript rather than SQL for the same reason the SLA filter does
- * (ASSUMPTIONS 75): "overdue" is a function of the clock, and a SQL predicate would be a second
+ * Sorting and bucketing happen in JavaScript rather than SQL because the bucket depends on today:
+ * "overdue" is a function of the clock, and a SQL predicate would be a second
  * implementation of `dueBucket` waiting to disagree with the first.
  */
 export async function listSchedules(

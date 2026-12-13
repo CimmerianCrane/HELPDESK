@@ -79,6 +79,15 @@ export function JobSheet({ job, timeZone }: { job: TechJobDetail; timeZone: stri
     : job.checklist
   const sections = groupChecklist(checklist)
 
+  // The button a technician opens the app to press. Hoisted to the top when there is exactly one
+  // report left to fill; with several cranes outstanding the Cranes list below stays the place each
+  // machine's link lives, because a bare "Fill report" would not say which.
+  const reports = job.reports ?? []
+  const outstanding = job.cranes.filter(
+    (crane) => crane.id && !reports.some((entry) => entry.craneId === crane.id),
+  )
+  const soleOutstanding = job.reportTemplate && outstanding.length === 1 ? outstanding[0]! : null
+
   return (
     <article className="space-y-5">
       <header className="space-y-1">
@@ -100,6 +109,15 @@ export function JobSheet({ job, timeZone }: { job: TechJobDetail; timeZone: stri
             </span>
           )}
         </p>
+
+        {soleOutstanding ? (
+          <Link
+            href={`/m/jobs/${job.id}/report?crane=${soleOutstanding.id}`}
+            className="mt-3 flex min-h-12 w-full items-center justify-center rounded-lg bg-accent px-4 py-3 text-base font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            Fill report for {soleOutstanding.assetTag}
+          </Link>
+        ) : null}
       </header>
 
       <section aria-labelledby="when" className="rounded-lg bg-panel p-4">
@@ -212,7 +230,7 @@ export function JobSheet({ job, timeZone }: { job: TechJobDetail; timeZone: stri
                   setScanMessage(null)
                   setScanning(true)
                 }}
-                className="rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink active:bg-raised"
+                className="min-h-11 rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink active:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 Scan crane
               </button>
@@ -257,10 +275,10 @@ export function JobSheet({ job, timeZone }: { job: TechJobDetail; timeZone: stri
                       Report {report.status.toLowerCase().replace(/_/g, ' ')}
                       {report.submittedAt && ` · ${formatDate(new Date(report.submittedAt), timeZone)}`}
                     </p>
-                  ) : (
+                  ) : soleOutstanding?.id === crane.id ? null : (
                     <Link
                       href={`/m/jobs/${job.id}/report?crane=${crane.id}`}
-                      className="mt-3 inline-block rounded-lg bg-accent px-4 py-2 font-medium text-white"
+                      className="mt-3 inline-block min-h-11 rounded-lg bg-accent px-4 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                     >
                       Fill report
                     </Link>

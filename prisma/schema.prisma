@@ -160,7 +160,7 @@ enum ServiceReportStatus {
  * (`Report`, one per crane, graded 1–4), and this document turns those grades into the prose the
  * customer files — a section per crane, a paragraph per part, and one `SR<yy><mm><nnn>` number for
  * the visit. It is a separate row rather than a Report because it belongs to the job, has no
- * signature of its own and a different lifecycle; see `docs/PLAN-SLICES.md` §7.25.
+ * signature of its own and a different lifecycle.
  */
 model ServiceReport {
   id             String              @id @default(uuid(7))
@@ -1017,7 +1017,6 @@ model Report {
   submittedAt         DateTime?
   approvedAt          DateTime?
   approvedById        String?
-  emailedToCustomerAt DateTime?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
   createdById         String?

@@ -1,13 +1,10 @@
 import { z } from 'zod'
-import { PRIORITIES } from './tickets'
 
 /**
  * Input rules for a customer's contracts (brief §5, §8; Phase 4, slice 29).
  *
- * A contract is the customer's terms of trade: its type, its term, what it covers and the response
- * and resolution targets negotiated for it. The targets are written as `SlaPolicy` rows carrying the
- * contract's id, which is the one table `resolveSlaTargets` reads — so a contract's targets have a
- * single home and cannot drift from what a new job snapshots.
+ * A contract records the customer's terms of trade: its type, its term, what it covers and when it
+ * renews. It is a renewal reminder and a link on the job, not a second pricing engine.
  */
 
 export const CONTRACT_TYPES = ['AMC', 'ADHOC', 'WARRANTY', 'RENTAL'] as const
@@ -20,10 +17,6 @@ export const CONTRACT_TYPE_LABELS: Record<(typeof CONTRACT_TYPES)[number], strin
 }
 
 export type ContractTypeValue = (typeof CONTRACT_TYPES)[number]
-export type ContractPriority = (typeof PRIORITIES)[number]
-
-/** Minutes, or null for "no override — follow the company-wide row for this priority". */
-export type SlaTarget = { responseMinutes: number; resolutionMinutes: number }
 
 const optionalText = (max: number) =>
   z
@@ -62,20 +55,6 @@ const includedVisits = z
   .optional()
   .transform((value) => (value === '' || value === undefined ? null : value))
 
-/** An empty number box means "no override", not zero minutes. */
-const minutes = z
-  .union([
-    z.literal(''),
-    z.undefined(),
-    z.coerce
-      .number()
-      .int('Use whole minutes.')
-      .min(1, 'A target must be at least a minute.')
-      .max(60 * 24 * 365, 'That is more than a year.'),
-  ])
-  .optional()
-  .transform((value) => (value === '' || value === undefined ? null : value))
-
 /** Repeating checkboxes arrive as a bare string when only one is ticked. */
 const coveredCraneIds = z
   .union([z.string(), z.array(z.string())])
@@ -97,33 +76,9 @@ const contractFields = {
   includedVisits,
   scopeNotes: optionalText(4000),
   coveredCraneIds,
-  slaP1Response: minutes,
-  slaP1Resolution: minutes,
-  slaP2Response: minutes,
-  slaP2Resolution: minutes,
-  slaP3Response: minutes,
-  slaP3Resolution: minutes,
-  slaP4Response: minutes,
-  slaP4Resolution: minutes,
 }
 
 export type ContractInput = z.infer<z.ZodObject<typeof contractFields>>
-
-const SLA_FIELD_PREFIX = 'sla' as const
-const SLA_FIELD_SUFFIX = { response: 'Response', resolution: 'Resolution' } as const
-
-/** The form's flat fields as the pairs the service writes, one entry per priority. */
-export function slaOverridesFrom(input: ContractInput): Partial<Record<ContractPriority, SlaTarget>> {
-  const overrides: Partial<Record<ContractPriority, SlaTarget>> = {}
-  for (const priority of PRIORITIES) {
-    const response = input[`${SLA_FIELD_PREFIX}${priority}${SLA_FIELD_SUFFIX.response}`]
-    const resolution = input[`${SLA_FIELD_PREFIX}${priority}${SLA_FIELD_SUFFIX.resolution}`]
-    if (response !== null && resolution !== null) {
-      overrides[priority] = { responseMinutes: response, resolutionMinutes: resolution }
-    }
-  }
-  return overrides
-}
 
 function checkDates(
   input: { startDate: Date | null; endDate: Date | null; renewalDate: Date | null },
@@ -145,39 +100,7 @@ function checkDates(
   }
 }
 
-/**
- * A priority needs both numbers or neither: `SlaPolicy` holds a response and a resolution per row,
- * so half a pair would leave the other number undefined at the moment it matters.
- */
-function checkSla(input: ContractInput, ctx: z.RefinementCtx) {
-  for (const priority of PRIORITIES) {
-    const response = input[`${SLA_FIELD_PREFIX}${priority}${SLA_FIELD_SUFFIX.response}`]
-    const resolution = input[`${SLA_FIELD_PREFIX}${priority}${SLA_FIELD_SUFFIX.resolution}`]
-    if (response === null && resolution === null) continue
-    if (response === null || resolution === null) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: [`${SLA_FIELD_PREFIX}${priority}${SLA_FIELD_SUFFIX.response}`],
-        message: 'Give both a response and a resolution time, or leave both blank.',
-      })
-      continue
-    }
-    if (resolution < response) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: [`${SLA_FIELD_PREFIX}${priority}${SLA_FIELD_SUFFIX.resolution}`],
-        message: 'Resolution cannot be quicker than the response.',
-      })
-    }
-  }
-}
-
-export const createContractSchema = z
-  .object(contractFields)
-  .superRefine((input, ctx) => {
-    checkDates(input, ctx)
-    checkSla(input, ctx)
-  })
+export const createContractSchema = z.object(contractFields).superRefine(checkDates)
 
 export const updateContractSchema = createContractSchema
 

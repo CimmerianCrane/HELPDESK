@@ -84,7 +84,7 @@ describe('filtering the company-wide job list', () => {
         data: { jobId: withTech.id, technicianId: technician.id, isLead: true },
       })
 
-      const found = await listJobs(context, { technicianId: technician.id }, tx, new Date(), TZ)
+      const found = await listJobs(context, { technicianId: technician.id }, tx, TZ)
       const ids = found.map((row) => row.id)
       expect(ids).toContain(withTech.id)
       expect(ids).not.toContain(without.id)
@@ -122,7 +122,6 @@ describe('filtering the company-wide job list', () => {
         context,
         { from: '2026-03-01', to: '2026-03-31' },
         tx,
-        new Date('2026-10-27T00:00:00Z'),
         TZ,
       )
       const ids = inMarch.map((row) => row.id)
@@ -133,7 +132,6 @@ describe('filtering the company-wide job list', () => {
         context,
         { from: '2026-04-01', to: '2026-04-30' },
         tx,
-        new Date('2026-10-27T00:00:00Z'),
         TZ,
       )
       expect(inApril.map((row) => row.id)).not.toContain(scheduled.id)
@@ -144,7 +142,6 @@ describe('filtering the company-wide job list', () => {
         context,
         { from: '2026-03-01' },
         tx,
-        new Date('2026-10-27T00:00:00Z'),
         TZ,
       )
       expect(sinceMarch.map((row) => row.id)).toEqual(
@@ -155,40 +152,11 @@ describe('filtering the company-wide job list', () => {
         context,
         { to: '2026-03-31' },
         tx,
-        new Date('2026-10-27T00:00:00Z'),
         TZ,
       )
       expect(upToMarch.map((row) => row.id)).toEqual(
         expect.arrayContaining([scheduled.id, raisedOnly.id]),
       )
-    })
-  })
-
-  it('filters by SLA state from the snapshotted deadline', async () => {
-    await inRolledBackTx(async (tx) => {
-      const dispatcher = await makeUser(tx, 'DISPATCHER')
-      const base = await craneFixtures(tx)
-      const context = contextFor(dispatcher)
-
-      const job = await createJob(context, {
-        customerId: base.customer.id,
-        siteId: base.site.id,
-        jobTypeId: base.jobType.id,
-        priority: 'P1',
-      }, tx)
-
-      // A P1 has 30 minutes to respond. An hour after it was raised, nothing has been recorded.
-      const later = new Date(Date.now() + 60 * 60_000)
-      const breached = await listJobs(context, { sla: 'breached' }, tx, later, TZ)
-      expect(breached.map((row) => row.id)).toContain(job.id)
-
-      // Once both windows are met, the same filter stops matching it — the state, not the id, decides.
-      await tx.job.update({
-        where: { id: job.id },
-        data: { respondedAt: new Date(), completedAt: new Date() },
-      })
-      const stillBreached = await listJobs(context, { sla: 'breached' }, tx, later, TZ)
-      expect(stillBreached.map((row) => row.id)).not.toContain(job.id)
     })
   })
 })
@@ -200,10 +168,10 @@ describe('saved job filters', () => {
       const context = contextFor(dispatcher)
 
       const first = await saveJobFilter(context, { name: 'P1s', query: 'priority=P1' }, tx)
-      const second = await saveJobFilter(context, { name: 'P1s', query: 'priority=P1&sla=breached' }, tx)
+      const second = await saveJobFilter(context, { name: 'P1s', query: 'priority=P1&sort=scheduled' }, tx)
 
       expect(second.id).toBe(first.id)
-      expect(second.query).toBe('priority=P1&sla=breached')
+      expect(second.query).toBe('priority=P1&sort=scheduled')
 
       const filters = await listSavedJobFilters(context, tx)
       expect(filters).toHaveLength(1)

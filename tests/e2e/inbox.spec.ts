@@ -9,9 +9,9 @@ import { DEMO_PASSWORD, openNav, signIn } from './helpers'
  * raised by the app against the demo accounts actually appears on the screen, that the nav badge
  * counts it, and that "Mark read" clears both.
  *
- * The rows are created directly rather than by raising a P1 through triage. A P1 writes a ticket, a
- * job and four notification rows, and this spec is about the reading of a notification, not the
- * raising of one — `tests/integration/tickets.test.ts` owns that half.
+ * The rows are created directly rather than by raising a P1 job. A P1 writes a job and several
+ * notification rows, and this spec is about the reading of a notification, not the raising of one —
+ * `tests/integration/notifications.test.ts` owns that half.
  */
 
 const db = new PrismaClient()
@@ -47,7 +47,7 @@ test.describe('the inbox', () => {
         channel: 'IN_APP',
         title: TITLE,
         body: 'Crane down at Jurong Port.',
-        link: '/tickets',
+        link: '/jobs',
         sentAt: new Date(),
       },
     })
@@ -122,12 +122,12 @@ test.describe('the inbox', () => {
     await db.notification.create({
       data: {
         userId: dispatcher.id,
-        channel: 'SMS',
+        channel: 'EMAIL',
         title: TITLE,
         body: 'P1 raised.',
         sentAt: null,
         failedAt: new Date(),
-        error: 'gateway refused',
+        error: 'relay refused',
       },
     })
 
@@ -137,7 +137,7 @@ test.describe('the inbox', () => {
     await page.getByRole('link', { name: /Inbox/ }).click()
 
     await expect(page.getByText(TITLE)).toBeVisible()
-    await expect(page.getByText(/SMS failed/)).toBeVisible()
-    await expect(page.getByText(/gateway refused/)).toBeVisible()
+    await expect(page.getByText(/Email failed/)).toBeVisible()
+    await expect(page.getByText(/relay refused/)).toBeVisible()
   })
 })

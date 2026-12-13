@@ -140,7 +140,7 @@ function ScheduleFields({
           </select>
           <p className="mt-1 text-xs text-muted">
             Adopting a rule copies its kind and interval, and records the reference on this schedule.
-            The rule itself is maintained under Compliance.
+            The rules themselves are configuration, maintained outside the app.
           </p>
         </div>
       ) : null}
