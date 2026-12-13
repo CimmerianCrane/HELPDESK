@@ -115,7 +115,7 @@ export default async function SchedulePage({
               name="date"
               type="date"
               defaultValue={board.day}
-              className="mt-1 block rounded-md border border-line bg-field px-3 py-1.5 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+              className="mt-1 block rounded-md border border-line bg-field px-3 py-1.5 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
             />
           </div>
           <div>
@@ -126,7 +126,7 @@ export default async function SchedulePage({
               id="schedule-technician"
               name="technicianId"
               defaultValue={params.technicianId ?? ''}
-              className="mt-1 block rounded-md border border-line bg-field px-3 py-1.5 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+              className="mt-1 block rounded-md border border-line bg-field px-3 py-1.5 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
             >
               <option value="">Everybody</option>
               {technicians.map((technician) => (

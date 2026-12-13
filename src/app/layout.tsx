@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Barlow_Condensed, Inter, JetBrains_Mono } from 'next/font/google'
+import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google'
 import Script from 'next/script'
 import './globals.css'
 
@@ -9,23 +9,17 @@ export const metadata: Metadata = {
 }
 
 // Self-hosted by Next at build time, so a phone with no signal still has the app's own face.
-const inter = Inter({
+// Harbour Blue: IBM Plex Sans for the UI and headings, Plex Mono for identifiers. The CSS variable
+// names are kept (`--font-inter` / `--font-jetbrains`) so no component class has to change.
+const inter = IBM_Plex_Sans({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-inter',
   display: 'swap',
 })
 
-// Headings. Condensed and heavy enough to read across a workshop floor.
-const barlow = Barlow_Condensed({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-barlow',
-  display: 'swap',
-})
-
 // Document numbers, asset tags, measurements in tables.
-const jetbrains = JetBrains_Mono({
+const jetbrains = IBM_Plex_Mono({
   subsets: ['latin'],
   weight: ['400', '500'],
   variable: '--font-jetbrains',
@@ -34,7 +28,7 @@ const jetbrains = JetBrains_Mono({
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-SG" className={`${inter.variable} ${barlow.variable} ${jetbrains.variable}`}>
+    <html lang="en-SG" className={`${inter.variable} ${jetbrains.variable}`}>
       <body>
         {/* `beforeinstallprompt` fires once, early, and cannot be re-asked for — so it is caught
             here, before anything hydrates, for the field app's install card to use.

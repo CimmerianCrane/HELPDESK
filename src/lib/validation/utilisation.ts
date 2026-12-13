@@ -3,7 +3,7 @@ import { z } from 'zod'
 /**
  * Filters for the utilisation report (brief §11, slice 33).
  *
- * The same `YYYY-MM-DD` wall-date pair the profitability report reads, in the operating timezone.
+ * A `YYYY-MM-DD` wall-date pair, in the operating timezone.
  * Empty means **the last 30 days**, not "all time": hours worked two years ago are a different
  * question, and a screen that opens on the whole ledger answers nothing about this month.
  */

@@ -113,7 +113,7 @@ export function PushPermission({ publicKey }: { publicKey: string | null }) {
           type="button"
           disabled={busy}
           onClick={() => void enable()}
-          className="rounded-md bg-hivis px-3 py-2 font-medium text-ink active:bg-hivis-pale disabled:opacity-60"
+          className="min-h-11 rounded-md bg-signal px-3 py-2 font-medium text-white active:bg-signal/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
         >
           {busy ? 'Turning on…' : 'Turn on alerts'}
         </button>
@@ -121,7 +121,7 @@ export function PushPermission({ publicKey }: { publicKey: string | null }) {
           type="button"
           disabled={busy}
           onClick={dismiss}
-          className="rounded-md border border-line px-3 py-2 text-sm text-ink active:bg-raised disabled:opacity-60"
+          className="min-h-11 rounded-md border border-line px-3 py-2 text-sm text-ink active:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
         >
           Not now
         </button>

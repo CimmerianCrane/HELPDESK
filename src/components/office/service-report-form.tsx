@@ -3,7 +3,7 @@
 import { useActionState } from 'react'
 import { IDLE_FORM, type FormState } from '@/server/action-result'
 import { SERVICE_GRADE_LABELS } from '@/lib/validation/reports'
-import { FieldError, FormMessage, buttonClass, hiVisButtonClass, inputClass, labelClass } from './ui'
+import { FieldError, FormMessage, buttonClass, inputClass, labelClass } from './ui'
 
 /**
  * The Service Report's office screen (slice 39).
@@ -67,7 +67,7 @@ export function ServiceReportForm({
       {editable ? (
         <form action={approveFormAction}>
           <FieldError state={approveState} name="_form" />
-          <button type="submit" disabled={approving} className={hiVisButtonClass}>
+          <button type="submit" disabled={approving} className={buttonClass}>
             Issue the Service Report
           </button>
         </form>

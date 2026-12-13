@@ -13,7 +13,6 @@ import { ForbiddenError } from './errors'
 export const CAPABILITIES = [
   // Administration
   'user.manage',
-  'settings.manage',
   'audit.read',
   /** Reading and marking read the notifications addressed to you (slice 38). Every role holds it. */
   'notification.read',
@@ -34,12 +33,6 @@ export const CAPABILITIES = [
   'crane.restrict',
   'crane.import',
 
-  // Tickets
-  'ticket.read',
-  'ticket.create',
-  'ticket.triage',
-  'ticket.assign',
-
   // Jobs
   'job.read.all',
   'job.read.own',
@@ -49,8 +42,6 @@ export const CAPABILITIES = [
   'job.transition',
   /** Sending a scheduled job's details to the technicians on it, and moving it to DISPATCHED. */
   'job.dispatch',
-  'job.complete',
-  'job.approve',
   /** Displacing a scheduled job to make room for a P1. Always audited, always reasoned. */
   'job.bump',
 
@@ -63,7 +54,6 @@ export const CAPABILITIES = [
   // Reports and findings
   'report.read.all',
   'report.read.own',
-  'report.draft',
   'report.submit',
   'report.approve',
   'report.amend',
@@ -74,8 +64,6 @@ export const CAPABILITIES = [
   'certificate.read',
   'certificate.write',
   'schedule.manage',
-  'compliancerule.manage',
-  'sla.manage',
 
   // Inventory (Phase 3)
   'part.read',
@@ -94,8 +82,6 @@ export const CAPABILITIES = [
   'quote.write',
   'invoice.read',
   'invoice.write',
-  'pricing.approve',
-  'writeoff.approve',
   'report.financial',
   'dashboard.office',
 ] as const
@@ -120,10 +106,6 @@ export const ROLE_CAPABILITIES: Record<Role, readonly CapabilityGrant[]> = {
     'crane.write',
     'crane.restrict',
     'crane.import',
-    'ticket.read',
-    'ticket.create',
-    'ticket.triage',
-    'ticket.assign',
     'job.read.all',
     'job.create',
     'job.schedule',
@@ -151,19 +133,12 @@ export const ROLE_CAPABILITIES: Record<Role, readonly CapabilityGrant[]> = {
   TECHNICIAN: [
     'job.read.own',
     'report.read.own',
-    'report.draft',
     'report.submit',
     'finding.write',
     'crane.read',
     'certificate.read',
     'part.read',
     'stock.move',
-    'ticket.create',
-    /**
-     * Scoped to tickets they raised themselves — see `ticketReadWhere`. A technician phoning a fault
-     * in on a customer's behalf needs to see that it was received; they do not get the intake board.
-     */
-    'ticket.read',
     /** A dispatch pack reaches the phone as an in-app row; this is how they re-open it. */
     'notification.read',
   ],
@@ -198,18 +173,12 @@ export const ROLE_CAPABILITIES: Record<Role, readonly CapabilityGrant[]> = {
     'quote.read',
     'invoice.read',
     'invoice.write',
-    'pricing.approve',
-    'writeoff.approve',
     'report.financial',
     'dashboard.office',
     /** Finance reads the book for the value of what it holds; the store maintains it. */
     'part.read',
     'notification.read',
   ],
-}
-
-export function capabilitiesFor(role: Role): readonly CapabilityGrant[] {
-  return ROLE_CAPABILITIES[role]
 }
 
 /**

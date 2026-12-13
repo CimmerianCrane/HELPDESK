@@ -79,7 +79,7 @@ export default async function CertificatesPage({
             name="q"
             defaultValue={filters.q}
             placeholder="Asset tag, customer, site, number or issuer"
-            className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           />
         </div>
 
@@ -91,7 +91,7 @@ export default async function CertificatesPage({
             id="due"
             name="due"
             defaultValue={filters.due}
-            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           >
             <option value="">Everything</option>
             <option value="overdue">{DUE_BUCKET_LABELS.overdue}</option>
@@ -110,7 +110,7 @@ export default async function CertificatesPage({
             id="type"
             name="type"
             defaultValue={filters.type}
-            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           >
             <option value="">All</option>
             {CERTIFICATE_TYPES.map((type) => (

@@ -10,13 +10,11 @@ export interface Settings {
   autoCreateDraftJobs: boolean
   gpsCheckIn: boolean
   blockAssignmentOnExpiredCompetency: boolean
-  complianceNotice: string
 }
 
 /**
  * Operational settings. These are deliberately rows rather than constants: timezone, currency and the
- * GST rate must be changeable by the office team, and the compliance notice must be editable without
- * a deploy (brief §1, §7.4).
+ * GST rate must be changeable by the office team without a deploy (brief §1).
  */
 export const SETTING_DEFAULTS: Settings = {
   timezone: 'Asia/Singapore',
@@ -26,13 +24,9 @@ export const SETTING_DEFAULTS: Settings = {
   autoCreateDraftJobs: false,
   gpsCheckIn: false,
   blockAssignmentOnExpiredCompetency: false,
-  complianceNotice:
-    'Rules are configured by your team. Verify against current MOM requirements with your Authorised Examiner.',
 }
 
 export type SettingKey = keyof Settings
-
-export const COMPLIANCE_NOTICE_KEY: SettingKey = 'complianceNotice'
 
 /** Defaults resolved from env where env supplies one, so a deployment can differ per environment. */
 export function defaultSettings(): Settings {

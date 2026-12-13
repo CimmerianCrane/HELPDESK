@@ -59,8 +59,8 @@ test('the manifest is installable and stays inside the phone routes', async ({ r
   // Landscape is how a crane gets inspected.
   expect(manifest.orientation).toBe('any')
   // The shell's own colours, so the launch screen does not flash white.
-  expect(manifest.theme_color).toBe('#1f2328')
-  expect(manifest.background_color).toBe('#f5f6f7')
+  expect(manifest.theme_color).toBe('#0f2233')
+  expect(manifest.background_color).toBe('#f3f6f9')
 
   // PNG at the two sizes Android's launcher asks for, plus a maskable square.
   const icons = manifest.icons as Array<{ src: string; sizes: string; type: string; purpose: string }>

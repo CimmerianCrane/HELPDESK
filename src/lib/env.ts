@@ -23,12 +23,10 @@ const schema = z.object({
 
   EMAIL_DRIVER: z.enum(['console', 'smtp']).default('console'),
   EMAIL_FROM: z.string().default('helpdesk@cimmeriancrane.example'),
-
-  // SMS and WhatsApp (slice 36). Like `smtp` above, the named production drivers are declared and
-  // not yet implemented: naming one falls back to console with a warning rather than refusing to
-  // send the alert.
-  SMS_DRIVER: z.enum(['console', 'twilio']).default('console'),
-  WHATSAPP_DRIVER: z.enum(['console', 'meta']).default('console'),
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_USER: z.string().min(1).optional(),
+  SMTP_PASSWORD: z.string().min(1).optional(),
 
   // Web Push (slice 43). All three are optional, and push is off until all are set — the same
   // "naming a driver never breaks the app" rule as EMAIL_DRIVER. `NEXT_PUBLIC_` because the browser
@@ -42,18 +40,6 @@ const schema = z.object({
   // the Play App Signing key once Play has re-signed the first upload.
   ANDROID_PACKAGE_NAME: z.string().min(1).optional(),
   ANDROID_SHA256_FINGERPRINTS: z.string().min(1).optional(),
-
-  // Accounting push (slice 37). `none` leaves the CSV export as the only way money leaves the app.
-  // Xero uses a custom connection: client-credentials grant, so there is no refresh token to store
-  // and no tenant id — the org is the one that authorised the connection.
-  ACCOUNTING_DRIVER: z.enum(['none', 'xero']).default('none'),
-  XERO_CLIENT_ID: z.string().min(1).optional(),
-  XERO_CLIENT_SECRET: z.string().min(1).optional(),
-  XERO_API_BASE: z.string().url().default('https://api.xero.com'),
-  /** Singapore standard-rated. Xero's codes are regional (AU orgs use OUTPUT2), so this is an env. */
-  XERO_TAX_TYPE: z.string().min(1).default('SR'),
-  /** Sent as the line's AccountCode. Some orgs require one; most have a default. */
-  XERO_SALES_ACCOUNT_CODE: z.string().optional(),
 
   // Vercel Cron sends `Authorization: Bearer $CRON_SECRET`. Required in production; see
   // src/app/api/cron/daily/route.ts.

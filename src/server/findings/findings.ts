@@ -392,7 +392,7 @@ export async function acknowledgeDecline(
  *
  * The finding supplies the crane, the customer and the site, and the job's description is drafted
  * from it — the office only chooses the kind of work and confirms the priority. `createJob` does the
- * numbering, the SLA snapshot and the P1 fan-out; this adds the two links a follow-up has that a
+ * numbering and the P1 fan-out; this adds the two links a follow-up has that a
  * plain job does not: `Finding.followUpJobId` and `Job.parentJobId`, written in the same transaction.
  */
 export async function createFollowUpJob(

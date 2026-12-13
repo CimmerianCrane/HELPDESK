@@ -25,14 +25,11 @@ export const JOB_CSV_COLUMNS = [
   'Site',
   'Cranes',
   'On hold reason',
-  'Ticket',
   'Customer PO',
   'Scheduled start',
   'Scheduled end',
   'Raised',
   'Completed',
-  'SLA response',
-  'SLA resolution',
 ] as const
 
 export async function jobsCsv(
@@ -41,7 +38,7 @@ export async function jobsCsv(
   timezone: string,
 ): Promise<string> {
   assertCan(context, 'job.read.all')
-  const jobs = await listJobs(context, filters, db, new Date(), timezone)
+  const jobs = await listJobs(context, filters, db, timezone)
 
   const lines = [JOB_CSV_COLUMNS.map(csvEscape).join(',')]
 
@@ -57,14 +54,11 @@ export async function jobsCsv(
         job.site?.name ?? '',
         job.cranes.map((crane) => crane.assetTag).join(' '),
         job.onHoldReason ? ON_HOLD_REASON_LABELS[job.onHoldReason] : '',
-        job.ticket?.number ?? '',
         job.customerPoRef ?? '',
         at(job.scheduledStart),
         at(job.scheduledEnd),
         at(job.reportedAt),
         at(job.completedAt),
-        job.sla.response.state,
-        job.sla.resolution.state,
       ]
         .map(csvEscape)
         .join(','),

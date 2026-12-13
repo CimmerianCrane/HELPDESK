@@ -11,8 +11,8 @@ import type { InboxItem } from '@/server/notifications/inbox'
  * screen, because the phone copy and the office copy drift and the drift is a support call nobody can
  * reproduce).
  *
- * Only in-app rows are listed, plus any channel whose delivery failed. A sent email or SMS repeats the
- * text of an in-app row that is already here, so showing it would say the same thing twice.
+ * Only in-app rows are listed, plus any channel whose delivery failed. A sent email repeats the text
+ * of an in-app row that is already here, so showing it would say the same thing twice.
  */
 const CHANNEL_LABELS: Record<NotificationChannel, string> = {
   IN_APP: 'In app',
@@ -29,7 +29,7 @@ export function InboxList({ items, timeZone }: { items: InboxItem[]; timeZone: s
     return (
       <div className={`${cardClass} text-center`}>
         <p className="text-muted">
-          No alerts yet. P1 tickets, due-service reminders and dispatch notifications arrive here.
+          No alerts yet. P1 jobs, due-service reminders and dispatch notifications arrive here.
         </p>
       </div>
     )
@@ -42,7 +42,7 @@ export function InboxList({ items, timeZone }: { items: InboxItem[]; timeZone: s
         return (
           <li
             key={item.id}
-            className={`${cardClass} ${item.readAt ? '' : 'border-l-4 border-l-hivis'}`}
+            className={`${cardClass} ${item.readAt ? '' : 'border-l-4 border-l-signal'}`}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">

@@ -33,13 +33,13 @@ export function FieldBar({
               key={link.href}
               href={link.href}
               aria-current={current ? 'page' : undefined}
-              className={`flex flex-1 items-center justify-center gap-1.5 border-t-2 py-4 text-center text-sm font-medium text-ink active:bg-raised ${
-                current ? 'border-hivis' : 'border-transparent'
+              className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 border-t-2 py-4 text-center text-sm font-medium text-ink active:bg-raised focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink ${
+                current ? 'border-signal' : 'border-transparent'
               }`}
             >
               {link.label}
               {link.badge ? (
-                <span className="rounded bg-hivis px-1.5 text-xs font-semibold text-ink">
+                <span className="rounded bg-signal px-1.5 text-xs font-semibold text-white">
                   {link.badge > 99 ? '99+' : link.badge}
                 </span>
               ) : null}

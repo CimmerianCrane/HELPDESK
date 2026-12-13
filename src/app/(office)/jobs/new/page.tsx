@@ -11,9 +11,8 @@ export const metadata: Metadata = { title: 'Create a job — Cimmerian Crane Ser
 export const dynamic = 'force-dynamic'
 
 /**
- * Raising work that did not come from a phone call: a scheduled service, a follow-up from a report,
- * a job the customer asked for by email weeks ago. A call is still better recorded as a ticket, so
- * it has a response clock and a triage decision attached.
+ * Raising work: a scheduled service, a follow-up from a report, a breakdown the customer phoned in.
+ * The form records the customer, the cranes, the kind of work and how urgent it is.
  */
 export default async function NewJobPage() {
   const context = await requireAuth()
@@ -42,8 +41,8 @@ export default async function NewJobPage() {
         </Link>
         <h1 className="mt-2 text-title font-semibold text-ink">Create a job</h1>
         <p className="mt-1 text-muted">
-          The job number is allocated on save, and its response and resolution targets are fixed from
-          that moment so a later change to the SLA policy cannot rewrite this job&apos;s history.
+          The job number is allocated on save. Plan the visit on the next screen to put it on the
+          board.
         </p>
       </div>
 

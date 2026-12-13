@@ -1,7 +1,7 @@
 import type { JobStatus, Priority } from '@prisma/client'
 import Link from 'next/link'
 import { JobStatusBadge } from '@/components/office/job-badges'
-import { PriorityBadge } from '@/components/office/ticket-badges'
+import { PriorityBadge } from '@/components/office/job-badges'
 import { formatDateTime } from '@/lib/format'
 import { addDays, dayKey } from '@/lib/time'
 import type { TechJobSummary } from '@/server/tech/my-jobs'

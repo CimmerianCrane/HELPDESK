@@ -87,7 +87,7 @@ export function AppUpdate() {
           type="button"
           disabled={busy}
           onClick={update}
-          className="shrink-0 rounded-md bg-hivis px-3 py-1 text-sm font-semibold text-ink disabled:opacity-60"
+          className="min-h-11 shrink-0 rounded-md bg-signal px-3 py-1 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-bright disabled:opacity-60"
         >
           {busy ? 'Updating…' : 'Update now'}
         </button>

@@ -235,7 +235,7 @@ export async function updateSite(
       if (!before) throw new NotFoundError('No such site.')
 
       // A site never moves between customers. Moving it would silently move every crane, job and
-      // ticket on it to another company, which is a data-correction job for an administrator, not a
+      // crane on it to another company, which is a data-correction job for an administrator, not a
       // side effect of editing an address.
       if (input.customerId !== before.customerId) {
         throw new RuleError('A site cannot be moved to a different customer.')

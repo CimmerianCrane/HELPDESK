@@ -25,10 +25,9 @@ import { ROLE_LABELS } from '@/server/users/labels'
  * Somebody with `job.read.own` but no technician record would otherwise be scoped to nothing and
  * spend a morning wondering why they have no work.
  *
- * Hi-Vis Industrial, at arm's length in sunlight: the charcoal bar with its hazard stripe and the
- * Cimmerian mark is the same chrome as the office, so the phone and the desk read as one product. The bar stays charcoal
- * rather than yellow because a yellow header at full width is a glare patch, and the yellow is worth
- * more on the one action a shift turns on.
+ * Harbour Blue, at arm's length in sunlight: the ink bar with its signal-blue rule and the Cimmerian
+ * mark is the same chrome as the office, so the phone and the desk read as one product. A dark header
+ * is a calm band in glare; the signal blue goes on the one action a shift turns on.
  *
  * Navigation is one list for both shells (`server/auth/nav.ts`): a phone gets the bottom bar, and a
  * browser window at desk width gets the same rail the office has. The rail is deliberately absent in
@@ -47,7 +46,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#1f2328',
+  themeColor: '#0f2233',
   width: 'device-width',
   initialScale: 1,
   // Draw under the tablet's system bars but keep the content inside them; each edge adds its own
@@ -80,7 +79,7 @@ export default async function TechLayout({ children }: { children: ReactNode }) 
   return (
     <SyncProvider>
       <div className="relative min-h-dvh bg-sheet lg:flex">
-        {/* The same charcoal rail as the office, but only in a browser tab wide enough for it. In the
+        {/* The same ink rail as the office, but only in a browser tab wide enough for it. In the
             installed app it stays hidden and `FieldBar` stays shown, even in landscape: the rail's
             office links leave `/m/`, and leaving the app for Chrome is the one thing an installed
             field app must not do. Both use the same query so neither wins by cascade order. */}
@@ -91,10 +90,10 @@ export default async function TechLayout({ children }: { children: ReactNode }) 
         <div className="flex min-w-0 flex-1 flex-col">
           <AppUpdate />
           <header className="sticky top-0 z-10 bg-anchor">
-            {/* The status bar sits over the hazard band in standalone mode, so the band is pushed
+            {/* The status bar sits over the signal rule in standalone mode, so the rule is pushed
                 clear of it rather than being hidden by it. */}
             <div className="pt-[env(safe-area-inset-top)]">
-              <div className="hazard-band h-2" aria-hidden />
+              <div className="h-[3px] bg-signal" aria-hidden />
             </div>
             {/* The Menu button is the band's first child below `lg`; it is absent in the installed
                 app, where the rail is hidden at every width and the bar is the navigation. */}

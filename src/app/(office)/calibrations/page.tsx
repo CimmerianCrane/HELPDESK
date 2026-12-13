@@ -94,7 +94,7 @@ export default async function CalibrationsPage({
             name="q"
             defaultValue={filters.q}
             placeholder="Name or serial number"
-            className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block w-full rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           />
         </div>
 
@@ -106,7 +106,7 @@ export default async function CalibrationsPage({
             id="due"
             name="due"
             defaultValue={filters.due}
-            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           >
             <option value="">Everything</option>
             <option value="overdue">{DUE_BUCKET_LABELS.overdue}</option>
@@ -125,7 +125,7 @@ export default async function CalibrationsPage({
             id="type"
             name="type"
             defaultValue={filters.type}
-            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-hivis/40"
+            className="mt-1 block rounded-md border border-line bg-field px-3 py-2 text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-signal/40"
           >
             <option value="">All</option>
             {EQUIPMENT_TYPES.map((type) => (

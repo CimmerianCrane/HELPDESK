@@ -567,7 +567,7 @@ export function ReportForm({
               setVerifyMessage(null)
               setVerifying(true)
             }}
-            className="mt-2 rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink active:bg-raised"
+            className="mt-2 min-h-11 rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink active:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             Verify crane label
           </button>
@@ -935,7 +935,7 @@ export function ReportForm({
             type="button"
             onClick={() => void submit()}
             disabled={sending}
-            className="w-full rounded-xl bg-accent px-4 py-3 text-lg font-semibold text-white disabled:opacity-60"
+            className="min-h-11 w-full rounded-xl bg-accent px-4 py-3 text-lg font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
           >
             {sending ? 'Sending…' : loaded.queued ? 'Try sending again' : 'Submit report'}
           </button>
@@ -1072,7 +1072,7 @@ function ChoiceButtons({
           type="button"
           aria-pressed={value === option}
           onClick={() => onChange(option)}
-          className={`rounded-lg border px-4 py-2 font-medium ${
+          className={`min-h-11 rounded-lg border px-4 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
             value === option
               ? 'border-ink bg-accent text-white'
               : 'border-line bg-field text-ink'

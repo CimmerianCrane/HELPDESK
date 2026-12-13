@@ -59,7 +59,7 @@ export function SignaturePad({
     context.lineWidth = 2.5
     context.lineCap = 'round'
     context.lineJoin = 'round'
-    context.strokeStyle = '#0f172a'
+    context.strokeStyle = '#0f2233'
     context.beginPath()
     context.moveTo(x, y)
   }
